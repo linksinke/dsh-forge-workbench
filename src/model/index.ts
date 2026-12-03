@@ -102,6 +102,7 @@ export interface Task {
   updatedAt: string
 }
 
+/** 回顾记录，与 orchestrator / missions 文案保持一致。 */
 export interface Review {
   id: string
   title: string
@@ -111,6 +112,8 @@ export interface Review {
   createdAt: string
 }
 
+
+/** 目标图谱节点，与 orchestrator / missions 文案保持一致。 */
 export interface GraphNode {
   id: string
   title: string
@@ -134,6 +137,7 @@ export type MissionStatus =
   | 'cancelled'
   | 'recovering'
 
+/* 目标执行记录，与 orchestrator / missions 文案保持一致。 */
 export interface Mission {
   taskCode?: string
   agentName?: string

@@ -1,3 +1,7 @@
+/**
+ * 底部状态栏，承载引擎运行状态与工作台资源占用。
+ */
+
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Activity, Check, CircleDollarSign, Clock3, Cpu, FolderOpen, HardDrive, Info, LoaderCircle, MessageSquare, MoreHorizontal, PanelRightClose, PanelRightOpen, TriangleAlert, Volume2, VolumeX, X } from 'lucide-react'
 import type { AppData, EngineStatus, WorkNotification } from '@/model'
@@ -57,6 +61,7 @@ function Detail({ label, children }: { label: string; children: ReactNode }) {
   return <div className="footer-detail-row"><dt>{label}</dt><dd>{children}</dd></div>
 }
 
+/** 引擎状态面板。 */
 function ResourceSamplingTip() {
   const tipId = useId()
   return <div className="footer-metric-note">

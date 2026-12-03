@@ -13,6 +13,27 @@ interface Options {
   flush: () => Promise<boolean>
 }
 
+
+/**
+ * 统一管理窗口关闭生命周期的 React Hook。
+ *
+ * 将标题栏关闭、记住的关闭选项与托盘退出收敛到同一个保存屏障：
+ * 关闭前先执行保存，保存失败或未完成时取消关闭并保留工作窗口；
+ * 同时负责同步原生窗口主题、维护关闭确认弹窗状态并输出关闭错误提示。
+ *
+ * @param options 窗口生命周期配置
+ * @param options.theme 当前主题，用于同步原生窗口的明暗外观
+ * @param options.closeBehavior 当前持久化的默认关闭行为
+ * @param options.setCloseBehavior 持久化用户勾选“记住选择”后的关闭行为
+ * @param options.flush 关闭前的保存动作，返回是否保存成功
+ * @returns promptOpen 关闭确认弹窗是否可见
+ * @returns remember 弹窗中“记住选择”是否勾选
+ * @returns setRemember 更新“记住选择”的勾选状态
+ * @returns cancelPrompt 取消本次关闭并收起弹窗
+ * @returns confirmTray 确认最小化到托盘
+ * @returns confirmQuit 确认退出应用
+ * @returns closeError 关闭流程的错误提示文案，空字符串表示无错误
+ */
 export function useWindowLifecycle(options: Options) {
   const { theme } = options
   const [promptOpen, setPromptOpen] = useState(false)

@@ -3,6 +3,16 @@ import { call, native } from '@/lib/native'
 import type { RuntimeSnapshot } from '@/lib/statusbar-model'
 import { useViewportRefresh } from './useViewportRefresh'
 
+
+
+/**
+ * 轮询并维护原生运行时指标状态。
+ *
+ * 在原生环境中间隔拉取 `runtime_metrics` 快照（页面可见约 3 秒，隐藏时降频至 15 秒），
+ * 页面重新可见或触发视口刷新时立即补采；预览环境下不发起轮询，仅返回 `preview: true`。
+ *
+ * @returns 运行时快照、是否过期、错误信息、按本地时钟推算的运行时长、预览标记及手动刷新函数
+ */
 export function useRuntimeMetrics() {
   const [sample, setSample] = useState<{ snapshot: RuntimeSnapshot; received: number }>()
   const [error, setError] = useState('')

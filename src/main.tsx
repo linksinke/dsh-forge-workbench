@@ -9,6 +9,7 @@ if (!root) {
   throw new Error('缺少 #root 挂载点')
 }
 
+// 渲染工作台
 createRoot(root).render(
   <StrictMode>
     <ErrorBoundary scope="工作台"><App /></ErrorBoundary>

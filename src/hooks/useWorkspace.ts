@@ -7,6 +7,25 @@ import { refreshSnapshot } from '@/lib/viewport-refresh'
 import type { SavePhase } from '@/lib/statusbar-model'
 import { hasWorkspaceChange } from '@/lib/workspace-change'
 
+
+/**
+ * 工作区状态管理 Hook。
+ *
+ * 负责加载引导数据并维护当前工作区状态，提供防抖、串行化和冲突检测的持久化能力。
+ * 保存失败时会进入阻塞状态以保护未落盘的修改，并支持重试保存、刷新快照以及浏览器预览模式。
+ *
+ * @returns 工作区状态与操作方法：
+ * - `current`：获取当前内存中的工作区数据
+ * - `boot`：启动引导信息（路径、版本、引擎状态等）
+ * - `data`：当前渲染使用的工作区数据
+ * - `update`：函数式更新数据并触发防抖保存
+ * - `persist`：更新数据并立即保存，失败时抛出异常
+ * - `flush`：立即写入待保存数据，返回是否成功
+ * - `refresh`：与后端快照对齐并刷新当前数据
+ * - `error` / `saveStatus` / `savePhase` / `lastSavedAt`：错误与保存状态
+ * - `clearError` / `reload` / `retrySave`：清除错误、重新加载与重试保存
+ * - `initialData`：初始数据
+ */
 export function useWorkspace() {
   const [boot, setBoot] = useState<Bootstrap>()
   const [data, setData] = useState<AppData>()

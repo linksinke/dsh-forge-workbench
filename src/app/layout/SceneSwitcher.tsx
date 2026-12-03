@@ -1,3 +1,7 @@
+/**
+ * 场景切换器，用于在顶部导航栏中快速切换当前工作场景。
+ */
+
 import { useEffect, useId, useRef } from 'react'
 import { Check, ChevronDown, Layers3, Plus } from 'lucide-react'
 import type { Scene } from '@/model'

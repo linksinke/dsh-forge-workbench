@@ -1,1 +1,20 @@
-{"main":{"identifier":"main","description":"仅允许受信主WebView调用工作台命令，子网页不继承窗口权限","local":true,"webviews":["main"],"permissions":["core:default","workbench","core:window:allow-close","core:window:allow-destroy","core:window:allow-hide","core:window:allow-show","core:window:allow-set-focus","core:window:allow-set-theme","core:window:allow-unminimize","core:app:allow-exit"]}}
+{
+  "main": {
+    "identifier": "main",
+    "description": "仅允许受信主WebView调用工作台命令，子网页不继承窗口权限",
+    "local": true,
+    "webviews": ["main"],
+    "permissions": [
+      "core:default",
+      "workbench",
+      "core:window:allow-close",
+      "core:window:allow-destroy",
+      "core:window:allow-hide",
+      "core:window:allow-show",
+      "core:window:allow-set-focus",
+      "core:window:allow-set-theme",
+      "core:window:allow-unminimize",
+      "core:app:allow-exit"
+    ]
+  }
+}

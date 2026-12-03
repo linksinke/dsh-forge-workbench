@@ -6,6 +6,8 @@ import { WechatWatchProvider } from '../src/features/operations/WechatWatch'
 import { watchStorageKey } from '../src/features/operations/wechat-watch-model'
 import { initialData, type AppData } from '../src/model/index'
 import '../src/styles/global.css'
+
+// 测试用例，用于调试和演示命令面板的功能。
 const fixtureRoot = '/synthetic-command-qa-20261203'
 function Fixture() {
   const [data, setData] = useState(() => initialData(fixtureRoot))

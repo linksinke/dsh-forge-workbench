@@ -12,6 +12,18 @@ export interface AccountBalanceState {
 }
 
 const nativeApi: BalanceApi = { available: native, read: force => call('account_balance', { force }) }
+
+
+/**
+ * 账户余额查询 Hook
+ *
+ * 启用时按 30 秒周期轮询余额，并在页面重新可见或视口刷新时立即补查。
+ * 保留最近一次成功结果（lastGood）用于失败时的降级展示，未配置时清空该结果。
+ *
+ * @param enabled 是否启用余额查询与轮询
+ * @param api 余额查询适配器，默认使用原生 `account_balance` 命令
+ * @returns 当前查询结果、最近一次成功结果、加载状态、可用性及手动刷新方法
+ */
 export function useAccountBalance(enabled: boolean, api: BalanceApi = nativeApi): AccountBalanceState {
   const [result, setResult] = useState<BalanceResult>()
   const [lastGood, setLastGood] = useState<Extract<BalanceResult, { status: 'ready' }>>()

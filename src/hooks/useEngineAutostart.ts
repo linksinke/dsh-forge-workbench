@@ -15,6 +15,20 @@ interface Options {
   report?: (message: string) => void
 }
 
+
+/**
+ * 在挂载后触发一次官方引擎自动启动，并把启动状态回写到外部状态容器。
+ *
+ * 仅在原生环境下、拿到 bootstrap 初始状态且尚未尝试过时执行；若初始状态已为
+ * running 则直接跳过。启动期间每 500ms 轮询一次 `engine_status` 作为进度回显，
+ * 直到 `engine_start` 结束（成功或失败）为止；失败时通过 report 回写通知。
+ *
+ * @param options 启动所需配置
+ * @param options.bootEngine bootstrap 带回的初始引擎状态，未就绪时不抢跑
+ * @param options.setEngine 用于更新引擎状态的 setter
+ * @param options.report 启动失败时回写一条可读通知，成功通常静默
+ * @returns 无返回值，仅注册副作用
+ */
 export function useEngineAutostart({
   bootEngine,
   setEngine,
