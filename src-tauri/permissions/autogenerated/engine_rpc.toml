@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-rpc"
+description = "Enables the engine_rpc command without any pre-configured scope."
+commands.allow = ["engine_rpc"]
+
+[[permission]]
+identifier = "deny-engine-rpc"
+description = "Denies the engine_rpc command without any pre-configured scope."
+commands.deny = ["engine_rpc"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-ui-sync"
+description = "Enables the engine_ui_sync command without any pre-configured scope."
+commands.allow = ["engine_ui_sync"]
+
+[[permission]]
+identifier = "deny-engine-ui-sync"
+description = "Denies the engine_ui_sync command without any pre-configured scope."
+commands.deny = ["engine_ui_sync"]

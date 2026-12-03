@@ -1,0 +1,32 @@
+.main-area.learning-main{display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.learning-main>.error-banner{flex-shrink:0}
+.learning-workspace{display:grid;grid-template-columns:minmax(0,1fr) 9px minmax(0,var(--learning-side-width,37%));flex:1;min-width:0;min-height:0;padding:6px;background:var(--base);overflow:hidden}
+.learning-browser,.learning-side,.learning-records,.learning-conversation{min-width:0;min-height:0;overflow:hidden}
+.learning-browser{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:9px;background:var(--panel)}
+.learning-splitter{display:flex;align-items:center;justify-content:center;min-width:9px;cursor:col-resize;touch-action:none;background:var(--base)}.learning-splitter>span{width:2px;height:38px;border-radius:2px;background:var(--muted);opacity:.42}.learning-splitter:hover>span,.learning-splitter:focus-visible>span{background:var(--accent);opacity:1}.learning-splitter:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.learning-browser-toolbar{display:flex;align-items:center;gap:7px;padding:9px 10px;border-bottom:1px solid var(--line);flex-shrink:0}
+.learning-browser-actions{display:flex;gap:2px}.learning-browser-toolbar .icon-button{width:26px;height:28px;flex-shrink:0}
+.learning-browser-toolbar form{display:flex;align-items:center;flex:1;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--base)}
+.learning-browser-toolbar input{border:0;min-width:0;flex:1;font-size:11px;background:transparent;padding:7px 8px;box-shadow:none}
+.learning-browser-toolbar form button{padding:5px;color:var(--muted)}
+.learning-record-button,.learning-start-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:11px;color:var(--accent);border:1px solid var(--line);border-radius:6px;padding:6px 9px;white-space:nowrap}
+.learning-site-host{position:relative;flex:1;min-height:0;background:var(--base)}
+.learning-site-preview{display:flex;flex-direction:column;overflow:hidden}
+.learning-preview-toolbar{display:flex;align-items:center;gap:8px;min-height:30px;padding:5px 9px;border-bottom:1px solid var(--line);color:var(--muted);font-size:10px;flex-shrink:0}
+.learning-preview-toolbar>span{display:flex;align-items:center;gap:5px;flex:1;min-width:0}.learning-preview-toolbar a,.learning-preview-toolbar button{display:inline-flex;align-items:center;gap:4px;color:var(--accent);white-space:nowrap}
+.learning-site-preview>iframe{display:block;flex:1;width:100%;min-height:0;border:0;background:#fff}
+.learning-site-state,.learning-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;color:var(--muted);padding:22px;height:100%;font-size:12px}
+.learning-site-state{position:absolute;inset:0}.learning-site-state strong,.learning-empty strong{color:var(--text);font-size:14px;font-weight:500}
+.learning-site-state p,.learning-empty p{max-width:320px;line-height:1.8;margin:0}
+.learning-side{display:grid;grid-template-rows:minmax(190px,37%) minmax(0,1fr);gap:7px}
+.learning-records,.learning-conversation{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px}
+.learning-panel-heading{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);height:43px;flex-shrink:0}
+.learning-panel-heading strong{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500}.learning-panel-heading small{font-size:10px;color:var(--muted)}
+.learning-current{display:flex;align-items:center;gap:5px;padding:8px 10px 3px;flex-shrink:0}.learning-current select{min-width:0;flex:1;font-size:11px;padding:6px;background:var(--base);border:1px solid var(--line);border-radius:5px;color:var(--text)}
+.learning-tabs{display:flex;align-items:center;gap:16px;padding:0 12px;border-bottom:1px solid var(--line);flex-shrink:0}.learning-tabs>button{font-size:11px;padding:8px 0;color:var(--muted);border-bottom:2px solid transparent}.learning-tabs>button[aria-selected=true]{color:var(--accent);border-color:var(--accent)}.learning-tabs>.learning-notes-button{margin-left:auto;display:flex;align-items:center;gap:4px}
+.learning-record-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain}.learning-history-item{display:flex;gap:10px;width:100%;text-align:left;padding:10px 13px;border-bottom:1px solid var(--line)}.learning-history-item.active{background:var(--raised)}.learning-history-dot{width:6px;height:6px;border-radius:50%;background:var(--accent);margin-top:5px;flex-shrink:0}.learning-history-item>div{min-width:0}.learning-history-item strong{display:block;font-size:12px;font-weight:500;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.learning-history-item small{display:block;color:var(--muted);font-size:10px;margin-top:5px}.learning-history-item p{color:var(--muted);font-size:11px;margin:6px 0 0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.learning-directory{display:flex;align-items:center;gap:6px;padding:7px 10px;color:var(--muted);font-size:10px}.learning-directory>span{flex:1;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.learning-resource-hint{font-size:10px;color:var(--muted);line-height:1.6;padding:0 12px;margin:0 0 7px}
+.learning-record-body .workspace-files{margin:0 10px 10px}.learning-record-body .workspace-file-list{max-height:none}.learning-conversation>.engine-chat-host{flex:1;min-height:0}.learning-chat-empty{flex:1;min-height:0}
+.learning-conversation-warning{padding:7px 10px;font-size:11px;color:var(--muted);background:var(--raised);flex-shrink:0}.learning-conversation-warning button{color:var(--accent);margin-left:8px}
+.learning-note-list{max-height:180px;overflow:auto;margin:12px 0}.learning-note-list article{border-top:1px solid var(--line);padding:8px 0}.learning-note-list header{display:flex;align-items:center;justify-content:space-between}.learning-note-list small{color:var(--accent)}.learning-note-list p{white-space:pre-wrap;font-size:12px;line-height:1.7;margin:5px 0}
+@media(max-width:1120px){.learning-browser-toolbar{gap:4px;padding:7px 5px}.learning-browser-actions{gap:0}.learning-browser-toolbar .icon-button{width:23px}.learning-record-button{padding:6px}}

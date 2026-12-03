@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-unsubscribe"
+description = "Enables the engine_unsubscribe command without any pre-configured scope."
+commands.allow = ["engine_unsubscribe"]
+
+[[permission]]
+identifier = "deny-engine-unsubscribe"
+description = "Denies the engine_unsubscribe command without any pre-configured scope."
+commands.deny = ["engine_unsubscribe"]

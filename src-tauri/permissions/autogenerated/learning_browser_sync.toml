@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-learning-browser-sync"
+description = "Enables the learning_browser_sync command without any pre-configured scope."
+commands.allow = ["learning_browser_sync"]
+
+[[permission]]
+identifier = "deny-learning-browser-sync"
+description = "Denies the learning_browser_sync command without any pre-configured scope."
+commands.deny = ["learning_browser_sync"]

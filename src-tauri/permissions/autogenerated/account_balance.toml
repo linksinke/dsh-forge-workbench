@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-account-balance"
+description = "Enables the account_balance command without any pre-configured scope."
+commands.allow = ["account_balance"]
+
+[[permission]]
+identifier = "deny-account-balance"
+description = "Denies the account_balance command without any pre-configured scope."
+commands.deny = ["account_balance"]

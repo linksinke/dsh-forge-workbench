@@ -1,0 +1,14 @@
+.command-console { min-width: 0; margin-top: 12px; }
+.command-console p { font-size: 12px; overflow-wrap: anywhere; }
+.command-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-height: 200px; overflow: auto; }
+.command-options button { display: flex; flex-direction: column; align-items: start; min-width: 0; white-space: normal; }
+.command-options small { opacity: .65; overflow-wrap: anywhere; }
+.command-options [aria-pressed=true] { outline: 1px solid var(--accent, #4f8cff); }
+.command-console form { display: grid; gap: 8px; margin-top: 12px; }
+.command-console label { display: grid; gap: 5px; font-size: 12px; }
+.command-console input, .command-console select { width: 100%; min-width: 0; }
+.command-console code { display: block; overflow-wrap: anywhere; font-size: 11px; opacity: .75; }
+.command-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.command-result { margin-top: 12px; overflow-wrap: anywhere; font-size: 12px; }
+.command-result pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow: auto; font: 11px/1.6 monospace; }
+@media (max-width: 520px) { .command-options { grid-template-columns: minmax(0, 1fr); } }

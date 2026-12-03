@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-verify-artifacts"
+description = "Enables the verify_artifacts command without any pre-configured scope."
+commands.allow = ["verify_artifacts"]
+
+[[permission]]
+identifier = "deny-verify-artifacts"
+description = "Denies the verify_artifacts command without any pre-configured scope."
+commands.deny = ["verify_artifacts"]

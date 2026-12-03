@@ -1,0 +1,4 @@
+{
+  "extends": "../tsconfig.json",
+  "include": ["work-ledger-preview.tsx", "work-conversation-preview.tsx", "receipts-preview.tsx", "MemoryTrackingProvider.tsx"]
+}

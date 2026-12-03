@@ -1,0 +1,206 @@
+.notification-center {
+  position: relative;
+  flex-shrink: 0;
+}
+.notification-bell {
+  position: relative;
+}
+.notification-bell.active {
+  background: var(--raised);
+  color: var(--accent);
+}
+.notification-unread-dot {
+  position: absolute;
+  right: 3px;
+  top: 2px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4296f4;
+  box-shadow: 0 0 0 2px var(--panel);
+  pointer-events: none;
+}
+.notification-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 10px);
+  width: min(390px, calc(100vw - 90px));
+  max-height: min(570px, calc(100vh - 100px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+  color: var(--text);
+  text-align: left;
+}
+.notification-panel.notification-panel-footer {
+  position: fixed;
+  top: auto;
+  bottom: 40px;
+  left: 12px;
+  right: auto;
+  width: min(390px, calc(100vw - 24px));
+}
+.notification-panel > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 16px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.notification-panel > header > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.notification-panel h2 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0;
+}
+.notification-panel > header span {
+  font-size: 10px;
+  color: var(--muted);
+}
+.notification-panel .icon-button {
+  width: 25px;
+  height: 25px;
+}
+.notification-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line);
+  flex-shrink: 0;
+}
+.notification-tools > button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--muted);
+  padding: 5px 8px;
+  border-radius: 5px;
+}
+.notification-tools > button.selected {
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.notification-tools .notification-read-all {
+  margin-left: auto;
+}
+.notification-tools > button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--raised);
+}
+.notification-list {
+  overflow: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.notification-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 13px;
+  border-bottom: 1px solid var(--line);
+}
+.notification-item:last-child {
+  border-bottom: 0;
+}
+.notification-item.unread {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+.notification-kind {
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--accent);
+}
+.notification-item.success .notification-kind {
+  color: var(--ok);
+}
+.notification-item.warning .notification-kind {
+  color: var(--warn);
+}
+.notification-item.error .notification-kind {
+  color: var(--err);
+}
+.notification-content {
+  min-width: 0;
+  flex: 1;
+  text-align: left;
+}
+.notification-content > strong {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.notification-item.unread .notification-content > strong {
+  font-weight: 600;
+}
+.notification-content > p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--muted);
+  margin: 7px 0 9px;
+  max-height: 105px;
+  overflow: auto;
+}
+.notification-content > footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9px;
+  color: var(--muted);
+}
+.notification-content > footer > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.notification-content time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.notification-mark-read {
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.notification-mark-read:hover {
+  color: var(--accent);
+  background: var(--raised);
+}
+.notification-empty {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  min-height: 220px;
+  padding: 25px 18px;
+  color: var(--muted);
+  text-align: center;
+}
+.notification-empty > strong {
+  font-size: 12px;
+  font-weight: 500;
+}
+.notification-empty > p {
+  font-size: 10px;
+  line-height: 1.7;
+}
+.notification-panel button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

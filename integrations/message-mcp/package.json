@@ -1,0 +1,9 @@
+{
+  "name": "forge-message-mcp",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "dependencies": { "@modelcontextprotocol/sdk": "1.32.2" },
+  "scripts": { "test": "node --experimental-strip-types --test test/*.test.mjs" }
+}

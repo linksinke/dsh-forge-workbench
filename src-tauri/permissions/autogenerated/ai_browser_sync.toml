@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ai-browser-sync"
+description = "Enables the ai_browser_sync command without any pre-configured scope."
+commands.allow = ["ai_browser_sync"]
+
+[[permission]]
+identifier = "deny-ai-browser-sync"
+description = "Denies the ai_browser_sync command without any pre-configured scope."
+commands.deny = ["ai_browser_sync"]

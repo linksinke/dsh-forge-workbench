@@ -1,0 +1,110 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { initialData, hydrate } from '../src/model/index.ts'
+import { sceneSessionService, sameDirectory, bindingLabel, validateSceneSessions, type EngineRpc } from '../src/features/mission/scene-sessions.ts'
+
+function fixture() {
+  let state = initialData('D:\\测试 工作台')
+  const calls: { method: string; args: any }[] = []
+  const ids = new Set<string>()
+  let serial = 0, loseResponse = false, differentId = false, denyMembership = false, saveFailure = false
+  const canonical = 'D:\\规范目录'
+  const rpc: EngineRpc = async <T>(method: string, args: Record<string, unknown>): Promise<T> => {
+    calls.push({ method, args })
+    const request = args.request as Record<string, string>
+    if (method === 'workspace/create') return { workspace: { workspaceId: 'workspace', path: canonical, sessionIds: denyMembership ? [] : [...ids] } } as T
+    if (method === 'session/create') {
+      const sessionId = differentId ? 'actual-session' : request.sessionId
+      ids.add(sessionId)
+      if (loseResponse) { loseResponse = false; throw new Error('响应丢失') }
+      return { sessionId } as T
+    }
+    if (method === 'session/list') return { items: [...ids].map(sessionId => ({ sessionId, cwd: canonical })) } as T
+    throw new Error(method)
+  }
+  const create = sceneSessionService(() => state, async change => { if (saveFailure) throw new Error('磁盘写失败'); state = change(state) }, rpc, () => `reserved-${++serial}`)
+  return { create, calls, ids, get state() { return state }, set state(next) { state = next }, set loseResponse(v: boolean) { loseResponse = v }, set differentId(v: boolean) { differentId = v }, set denyMembership(v: boolean) { denyMembership = v }, set saveFailure(v: boolean) { saveFailure = v } }
+}
+
+test('四个场景统一登记官方空间，以workspaceId建会话，核对canonical目录和成员', async () => {
+  const f = fixture()
+  for (const scene of f.state.scenes) await f.create(scene.id)
+  assert.equal(f.ids.size, 4)
+  const creates = f.calls.filter(c => c.method === 'session/create')
+  assert.equal(creates.length, 4)
+  for (const c of creates) { assert.equal(c.args.request.workspaceId, 'workspace'); assert.equal('cwd' in c.args.request, false) }
+  assert.equal(f.state.sceneSessions?.every(b => b.status === 'verified' && b.canonicalDirectory === 'D:\\规范目录'), true)
+})
+
+test('同入口并发共用一次创建，完成后主动新建仍生成新会话', async () => {
+  const f = fixture()
+  const [a, b] = await Promise.all([f.create('daily'), f.create('daily')])
+  assert.equal(a.sessionId, b.sessionId)
+  assert.equal(f.calls.filter(c => c.method === 'session/create').length, 1)
+  assert.notEqual((await f.create('daily')).sessionId, a.sessionId)
+})
+
+test('会话创建响应丢失后用持久预留ID重试，不另开会话', async () => {
+  const f = fixture(); f.loseResponse = true
+  await assert.rejects(f.create('daily'), /响应丢失/)
+  const pending = f.state.sceneSessions![0]
+  assert.equal(pending.status, 'preparing')
+  assert.equal((await f.create('daily')).sessionId, pending.sessionId)
+  assert.equal(f.ids.size, 1)
+})
+
+test('采用官方实际返回ID；成员验证失败保留实际ID供恢复', async () => {
+  const f = fixture(); f.differentId = true; f.denyMembership = true
+  await assert.rejects(f.create('daily'), /尚未核对成功/)
+  assert.equal(f.state.sceneSessions![0].sessionId, 'actual-session')
+  assert.equal(f.state.sceneSessions![0].status, 'preparing')
+  f.denyMembership = false
+  await f.create('daily')
+  assert.equal(f.state.sceneSessions![0].status, 'verified')
+})
+
+test('保存失败不登记空间；未保存目标目录也不创建', async () => {
+  const f = fixture(); f.saveFailure = true
+  await assert.rejects(f.create('daily'), /磁盘写失败/)
+  assert.equal(f.calls.length, 0)
+  f.saveFailure = false
+  await assert.rejects(f.create('daily', 'D:\\未保存目录'), /尚未保存/)
+  assert.equal(f.calls.length, 0)
+})
+
+test('学习目标按已保存子目录创建，不强制塞回场景根目录', async () => {
+  const f = fixture()
+  const directory = f.state.scenes[1].directory + '\\课程一'
+  f.state.missions = [{ id: 'm', requestId: 'r', sessionId: 'reserved-m', title: '课程', goal: '研究', sceneId: 'learning', directory, mode: 'learning', status: 'queued', createdAt: '', updatedAt: '' }]
+  await f.create('learning', directory, 'reserved-m')
+  assert.equal(f.calls.find(c => c.method === 'workspace/create')?.args.request.path, directory)
+  assert.equal(f.state.sceneSessions![0].sessionId, 'reserved-m')
+})
+
+test('登记期间场景目录改变时停止，不创建到过期目录', async () => {
+  let state = initialData('D:\\测试')
+  const calls: string[] = []
+  const rpc: EngineRpc = async <T>(method: string): Promise<T> => {
+    calls.push(method)
+    state = { ...state, scenes: state.scenes.map(s => s.id === 'daily' ? { ...s, directory: 'E:\\新目录' } : s) }
+    return { workspace: { workspaceId: 'w', path: 'D:\\测试', sessionIds: [] } } as T
+  }
+  const create = sceneSessionService(() => state, async change => { state = change(state) }, rpc, () => 'reserved')
+  await assert.rejects(create('daily'), /目录已改变/)
+  assert.deepEqual(calls, ['workspace/create'])
+})
+
+test('旧会话保留目录，便携根迁移后旧绑定不再标为已核对', async () => {
+  const f = fixture(); const created = await f.create('daily')
+  assert.match(bindingLabel(f.state, 'daily', created.sessionId, 'D:\\规范目录'), /已核对/)
+  const moved = hydrate(f.state, 'E:\\搬迁')
+  assert.doesNotMatch(bindingLabel(moved, 'daily', created.sessionId, 'D:\\规范目录'), /已核对/)
+  assert.match(bindingLabel(moved, 'daily', 'legacy', moved.scenes[0].directory), /旧会话/)
+  assert.match(bindingLabel(moved, 'daily', 'legacy', 'F:\\旧项目'), /不同/)
+})
+
+test('Windows路径忽略大小写和尾斜线，POSIX仍区分大小写；损坏绑定拒绝加载', () => {
+  assert.equal(sameDirectory('D:\\项目\\', 'd:/项目'), true)
+  assert.equal(sameDirectory('/Work/A', '/work/a'), false)
+  assert.throws(() => validateSceneSessions([{}]), /损坏/)
+})

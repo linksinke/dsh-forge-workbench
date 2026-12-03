@@ -1,0 +1,4 @@
+.viewport-context-menu{position:fixed;z-index:1000;min-width:210px;padding:5px;background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow)}
+.viewport-context-menu button{display:flex;align-items:center;gap:8px;width:100%;padding:10px 8px;border-radius:4px;font-size:12px;text-align:left}
+.viewport-context-menu button:hover,.viewport-context-menu button:focus-visible{background:var(--raised);color:var(--accent);outline:none}
+.viewport-context-menu button span{flex:1}.viewport-context-menu kbd{font-size:10px;color:var(--muted)}

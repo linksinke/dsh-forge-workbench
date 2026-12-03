@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-fetch"
+description = "Enables the browser_fetch command without any pre-configured scope."
+commands.allow = ["browser_fetch"]
+
+[[permission]]
+identifier = "deny-browser-fetch"
+description = "Denies the browser_fetch command without any pre-configured scope."
+commands.deny = ["browser_fetch"]
