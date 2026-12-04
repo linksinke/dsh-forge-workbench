@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-account-balance"
-description = "Enables the account_balance command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 account_balance 命令。"
 commands.allow = ["account_balance"]
 
 [[permission]]
 identifier = "deny-account-balance"
-description = "Denies the account_balance command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 account_balance 命令。"
 commands.deny = ["account_balance"]

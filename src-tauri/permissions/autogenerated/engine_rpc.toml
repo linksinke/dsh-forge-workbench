@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-engine-rpc"
-description = "Enables the engine_rpc command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 engine_rpc 命令。"
 commands.allow = ["engine_rpc"]
 
 [[permission]]
 identifier = "deny-engine-rpc"
-description = "Denies the engine_rpc command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 engine_rpc 命令。"
 commands.deny = ["engine_rpc"]

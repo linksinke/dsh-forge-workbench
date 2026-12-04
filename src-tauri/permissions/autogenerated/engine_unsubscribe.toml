@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-engine-unsubscribe"
-description = "Enables the engine_unsubscribe command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
 commands.allow = ["engine_unsubscribe"]
 
 [[permission]]
 identifier = "deny-engine-unsubscribe"
-description = "Denies the engine_unsubscribe command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
 commands.deny = ["engine_unsubscribe"]

@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-workspace-files"
-description = "Enables the workspace_files command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 workspace_files 命令。"
 commands.allow = ["workspace_files"]
 
 [[permission]]
 identifier = "deny-workspace-files"
-description = "Denies the workspace_files command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 workspace_files 命令。"
 commands.deny = ["workspace_files"]

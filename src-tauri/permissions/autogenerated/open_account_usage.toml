@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-open-account-usage"
-description = "Enables the open_account_usage command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 open_account_usage 命令。"
 commands.allow = ["open_account_usage"]
 
 [[permission]]
 identifier = "deny-open-account-usage"
-description = "Denies the open_account_usage command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 open_account_usage 命令。"
 commands.deny = ["open_account_usage"]

@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-select-document-directory"
-description = "Enables the select_document_directory command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 select_document_directory 命令。"
 commands.allow = ["select_document_directory"]
 
 [[permission]]
 identifier = "deny-select-document-directory"
-description = "Denies the select_document_directory command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 select_document_directory 命令。"
 commands.deny = ["select_document_directory"]

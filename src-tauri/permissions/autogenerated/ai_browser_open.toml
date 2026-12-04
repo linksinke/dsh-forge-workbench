@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-ai-browser-open"
-description = "Enables the ai_browser_open command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 ai_browser_open 命令。"
 commands.allow = ["ai_browser_open"]
 
 [[permission]]
 identifier = "deny-ai-browser-open"
-description = "Denies the ai_browser_open command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 ai_browser_open 命令。"
 commands.deny = ["ai_browser_open"]

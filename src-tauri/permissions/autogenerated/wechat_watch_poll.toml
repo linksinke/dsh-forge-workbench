@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-wechat-watch-poll"
-description = "Enables the wechat_watch_poll command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 wechat_watch_poll 命令。"
 commands.allow = ["wechat_watch_poll"]
 
 [[permission]]
 identifier = "deny-wechat-watch-poll"
-description = "Denies the wechat_watch_poll command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 wechat_watch_poll 命令。"
 commands.deny = ["wechat_watch_poll"]

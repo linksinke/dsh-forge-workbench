@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-browser-fetch"
-description = "Enables the browser_fetch command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 browser_fetch 命令。"
 commands.allow = ["browser_fetch"]
 
 [[permission]]
 identifier = "deny-browser-fetch"
-description = "Denies the browser_fetch command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 browser_fetch 命令。"
 commands.deny = ["browser_fetch"]

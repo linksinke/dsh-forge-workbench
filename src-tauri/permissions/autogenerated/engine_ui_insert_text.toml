@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-engine-ui-insert-text"
-description = "Enables the engine_ui_insert_text command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 engine_ui_insert_text 命令。"
 commands.allow = ["engine_ui_insert_text"]
 
 [[permission]]
 identifier = "deny-engine-ui-insert-text"
-description = "Denies the engine_ui_insert_text command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 engine_ui_insert_text 命令。"
 commands.deny = ["engine_ui_insert_text"]

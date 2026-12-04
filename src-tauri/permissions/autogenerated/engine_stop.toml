@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-engine-stop"
-description = "Enables the engine_stop command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 engine_stop 命令。"
 commands.allow = ["engine_stop"]
 
 [[permission]]
 identifier = "deny-engine-stop"
-description = "Denies the engine_stop command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 engine_stop 命令。"
 commands.deny = ["engine_stop"]

@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-learning-browser-sync"
-description = "Enables the learning_browser_sync command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 learning_browser_sync 命令。"
 commands.allow = ["learning_browser_sync"]
 
 [[permission]]
 identifier = "deny-learning-browser-sync"
-description = "Denies the learning_browser_sync command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 learning_browser_sync 命令。"
 commands.deny = ["learning_browser_sync"]

@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-speech-cancel"
-description = "Enables the speech_cancel command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 speech_cancel 命令。"
 commands.allow = ["speech_cancel"]
 
 [[permission]]
 identifier = "deny-speech-cancel"
-description = "Denies the speech_cancel command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 speech_cancel 命令。"
 commands.deny = ["speech_cancel"]

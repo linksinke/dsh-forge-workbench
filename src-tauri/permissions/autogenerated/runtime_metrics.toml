@@ -2,10 +2,10 @@
 
 [[permission]]
 identifier = "allow-runtime-metrics"
-description = "Enables the runtime_metrics command without any pre-configured scope."
+description = "允许在未预配置作用域的情况下调用 runtime_metrics 命令。"
 commands.allow = ["runtime_metrics"]
 
 [[permission]]
 identifier = "deny-runtime-metrics"
-description = "Denies the runtime_metrics command without any pre-configured scope."
+description = "禁止在未预配置作用域的情况下调用 runtime_metrics 命令。"
 commands.deny = ["runtime_metrics"]
