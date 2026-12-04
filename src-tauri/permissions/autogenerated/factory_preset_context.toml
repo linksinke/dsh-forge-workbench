@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-factory-preset-context"
+description = "允许在未预配置作用域的情况下调用 factory_preset_context 命令。"
+commands.allow = ["factory_preset_context"]
+
+[[permission]]
+identifier = "deny-factory-preset-context"
+description = "禁止在未预配置作用域的情况下调用 factory_preset_context 命令。"
+commands.deny = ["factory_preset_context"]

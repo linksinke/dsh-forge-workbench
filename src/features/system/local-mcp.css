@@ -1,0 +1,6 @@
+.local-mcp-controls > p { margin: 12px 20px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.local-mcp-controls .catalog-row-heading { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 10px; }
+.local-mcp-controls .catalog-row-heading [role="switch"] { margin-left: auto; padding: 5px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--raised); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
+.local-mcp-controls [role="switch"][aria-checked="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.local-mcp-controls [role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.local-mcp-controls [role="switch"]:disabled { opacity: .5; cursor: wait; }

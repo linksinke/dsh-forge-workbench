@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "factory-presets"
+description = "仅允许受信任的工作台准备不可变的官方出厂预设"
+commands.allow = ["factory_preset_context"]

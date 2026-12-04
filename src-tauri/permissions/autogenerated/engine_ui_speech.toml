@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-engine-ui-speech"
+description = "允许在未预配置作用域的情况下调用 engine_ui_speech 命令。"
+commands.allow = ["engine_ui_speech"]
+
+[[permission]]
+identifier = "deny-engine-ui-speech"
+description = "禁止在未预配置作用域的情况下调用 engine_ui_speech 命令。"
+commands.deny = ["engine_ui_speech"]

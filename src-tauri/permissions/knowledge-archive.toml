@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "knowledge-archive"
+description = "主工作台持久知识档案导入、读取和分类"
+commands.allow = ["knowledge_archive"]
