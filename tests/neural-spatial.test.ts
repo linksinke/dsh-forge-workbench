@@ -17,6 +17,7 @@ test('引擎空闲启动也点亮中枢，场景未执行保持暗态；停止�
     assert.ok(graph.nodes.every(node => !neuralAppearance(node, false).glowing))
   }
 })
+
 test('只有实际关联的执行场景点亮，选中/失败/待办/完成都不自动增加光晕', () => {
   const data = initialData('D:\\Forge')
   data.tasks = [{id:'t',title:'运行任务',detail:'',sceneId:'learning',status:'doing',createdAt:'',updatedAt:''}]
@@ -31,6 +32,7 @@ test('只有实际关联的执行场景点亮，选中/失败/待办/完成都�
   assert.equal(neuralAppearance(graph.nodes[0],false).glowing,true)
   assert.equal(neuralAppearance(graph.nodes.find(node=>node.id==='task:t')!,false).glowing,false)
 })
+
 test('场景在真实三维坐标中不共面，中枢位于原点，布局不改变关系或因轮询跳动', () => {
   const data=initialData('D:\\Forge'), graph=buildNeuralGraph(data,[])
   const before=JSON.stringify(graph), positions=spatialLayout(graph.nodes,graph.edges)
@@ -42,6 +44,7 @@ test('场景在真实三维坐标中不共面，中枢位于原点，布局不�
   assert.deepEqual(spatialLayout([...graph.nodes].reverse().map(node=>({...node,title:'更新',activity:'working'})),[...graph.edges].reverse()),positions)
   assert.equal(JSON.stringify(graph),before)
 })
+
 test('160节点在深度方向展开，窄栏相机自动后移保证取景，不产生无效坐标', () => {
   const data=initialData('D:\\Forge')
   data.tasks=Array.from({length:155},(_,i)=>({id:`t${i}`,title:'任务',detail:'',sceneId:data.scenes[i%4].id,status:'todo' as const,createdAt:'',updatedAt:''}))

@@ -5,6 +5,7 @@ import type { NeuralEdge, NeuralNode } from './neural-graph'
 import { activityLabel, categories } from './neural-graph'
 import { nodeRadius, seedOf, topologyKey } from './neural-layout'
 import { spatialCameraDistance, spatialLayout, type Point3 } from './neural-spatial'
+import { isNodeClick, nodeGesture, type NodeGesture } from './neural-gesture'
 import { neuralAppearance } from './neural-appearance'
 import { placeSpatialLabels, type SpatialLabel } from './neural-labels'
 import { stepWater, stillWater, waterGlow } from './neural-water'
@@ -160,7 +161,7 @@ export function NeuralSpace3D(props: Props) {
     let projectionKey = '', projectionDirty = true, draws = 0
     let water = stillWater(), waterX = 0, waterY = 0, waterLast = 0, waterClock = 0, workingCount = 0
     let lastClick: { id: string; x: number; y: number; at: number } | null = null
-    let drag: { id: string; x: number; y: number; moved: boolean; pointer: number; offset: THREE.Vector3 } | null = null
+    let drag: { id: string; x: number; y: number; moved: boolean; pointer: number; gesture: NodeGesture; offset: THREE.Vector3 } | null = null
     const reset = () => {
       // 清掉上一轮旋转/平移的阻尼余量，重置后不继续漂移。
       const damping = controls.enableDamping
@@ -479,14 +480,15 @@ export function NeuralSpace3D(props: Props) {
     }
     function invalidate() { dirty = true; if (!raf && !disposed && !document.hidden && visible) raf = requestAnimationFrame(frame) }
     const down = (event: PointerEvent) => {
-      if (event.button !== 0 || event.shiftKey) return
+      if (event.button !== 0 || event.shiftKey || !event.isPrimary || drag) return
+      lastClick = null
       const id = hit(event), at = id && points[id]
       if (!id || !at) return
       controls.enabled = false; event.preventDefault(); event.stopPropagation()
       const worldPoint = new THREE.Vector3(at.x, at.y, at.z).applyMatrix4(network.matrixWorld)
       plane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(vector), worldPoint)
       raycaster.ray.intersectPlane(plane, intersection)
-      drag = { id, x: event.clientX, y: event.clientY, moved: false, pointer: event.pointerId, offset: intersection.clone().sub(worldPoint) }
+      drag = { id, x: event.clientX, y: event.clientY, moved: false, pointer: event.pointerId, gesture: nodeGesture(event, performance.now()), offset: intersection.clone().sub(worldPoint) }
       element.setPointerCapture(event.pointerId)
     }
     const move = (event: PointerEvent) => {
@@ -511,16 +513,22 @@ export function NeuralSpace3D(props: Props) {
     }
     const release = (event: PointerEvent) => {
       if (!drag || event.pointerId !== drag.pointer) return
-      const selected = drag.moved ? '' : drag.id; drag = null; controls.enabled = true
+      const selected = isNodeClick(drag.gesture, event, drag.moved, performance.now()) ? drag.id : ''; drag = null; controls.enabled = true
       if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId)
       if (selected) { lastClick = { id: selected, x: event.clientX, y: event.clientY, at: performance.now() }; current.current.onSelect(selected) }
       invalidate()
     }
-    const cancel = () => { drag = null; controls.enabled = true; invalidate() }
+    const cancel = () => {
+      const pointer = drag?.pointer
+      drag = null; lastClick = null; controls.enabled = true
+      if (pointer !== undefined && element.hasPointerCapture(pointer)) element.releasePointerCapture(pointer)
+      invalidate()
+    }
+    const lostCapture = () => { if (drag) cancel() }
     const leave = () => { waterX = 0; waterY = 0; if (!drag) current.current.onHover(''); invalidate() }
     const doubleClick = (event: MouseEvent) => {
       const recent = lastClick && performance.now() - lastClick.at < 500 && Math.hypot(event.clientX - lastClick.x, event.clientY - lastClick.y) < 8 ? lastClick.id : undefined
-      const id = hit(event) || recent, node = current.current.nodes.find(node => node.id === id)
+      const node = recent && current.current.nodes.find(node => node.id === recent)
       if (node) current.current.onOpen(node)
     }
     const contextMenu = (event: MouseEvent) => { event.preventDefault(); event.stopPropagation() }
@@ -540,6 +548,7 @@ export function NeuralSpace3D(props: Props) {
     const controlsStart = () => { interacting = true; clearMeteorTimer() }
     const controlsEnd = () => { interacting = false; scheduleMeteor(); invalidate() }
     const visibility = () => {
+      cancel()
       cancelAnimationFrame(raf); raf = 0; geometryDirty = true
       waterLast = 0; waterX = 0; waterY = 0
       if (document.hidden || !visible || reduced.matches) { clearMeteorTimer(); stopMeteor() } else scheduleMeteor()
@@ -548,21 +557,23 @@ export function NeuralSpace3D(props: Props) {
     const loss = (event: Event) => { event.preventDefault(); current.current.onUnavailable('三维图形上下文不可用，已切到二维备用视图') }
     controls.addEventListener('change', invalidate); controls.addEventListener('start', controlsStart); controls.addEventListener('end', controlsEnd)
     element.addEventListener('pointerdown', down, true); element.addEventListener('pointermove', move)
-    element.addEventListener('pointerup', release); element.addEventListener('pointercancel', cancel); element.addEventListener('lostpointercapture', cancel)
+    element.addEventListener('pointerup', release); element.addEventListener('pointercancel', cancel); element.addEventListener('lostpointercapture', lostCapture)
     element.addEventListener('pointerleave', leave); element.addEventListener('dblclick', doubleClick); element.addEventListener('contextmenu', contextMenu)
     canvas.addEventListener('keydown', keyboard); canvas.addEventListener('webglcontextlost', loss)
     const resize = new ResizeObserver(measure); resize.observe(element)
     const intersectionObserver = new IntersectionObserver(entries => { visible = entries[0]?.isIntersecting ?? true; visibility() }); intersectionObserver.observe(element)
     const themeObserver = new MutationObserver(synchronize); themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
     document.addEventListener('visibilitychange', visibility); reduced.addEventListener('change', visibility)
+    window.addEventListener('blur', cancel); window.addEventListener('resize', cancel)
     props.apiRef.current = { reset: resetScene, zoomBy }; refresh.current = synchronize
     synchronize(); scheduleMeteor()
     return () => {
       disposed = true; cancelAnimationFrame(raf); clearMeteorTimer(); refresh.current = () => {}; props.apiRef.current = null
       resize.disconnect(); intersectionObserver.disconnect(); themeObserver.disconnect(); controls.dispose()
-      element.removeEventListener('pointerdown', down, true); element.removeEventListener('pointermove', move); element.removeEventListener('pointerup', release); element.removeEventListener('pointercancel', cancel); element.removeEventListener('lostpointercapture', cancel); element.removeEventListener('pointerleave', leave); element.removeEventListener('dblclick', doubleClick); element.removeEventListener('contextmenu', contextMenu)
+      element.removeEventListener('pointerdown', down, true); element.removeEventListener('pointermove', move); element.removeEventListener('pointerup', release); element.removeEventListener('pointercancel', cancel); element.removeEventListener('lostpointercapture', lostCapture); element.removeEventListener('pointerleave', leave); element.removeEventListener('dblclick', doubleClick); element.removeEventListener('contextmenu', contextMenu)
       canvas.removeEventListener('keydown', keyboard); canvas.removeEventListener('webglcontextlost', loss)
       document.removeEventListener('visibilitychange', visibility); reduced.removeEventListener('change', visibility)
+      window.removeEventListener('blur', cancel); window.removeEventListener('resize', cancel)
       for (const mesh of Object.values(meshPools)) mesh.dispose()
       arrows.dispose()
       meteorTrails.dispose()

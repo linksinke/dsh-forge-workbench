@@ -44,7 +44,7 @@ pub fn verify(
         dunce::canonicalize(directory).map_err(|e| format!("目标工作目录不可用 {e}"))?;
     let mut roots = scene_roots.to_vec();
     roots.push(paths.workspace_dir.clone());
-    roots.push(paths.root.join("场景工作区"));
+    roots.push(paths.scenes());
     if !roots.iter().any(|root| directory.starts_with(root)) {
         return Err("核验目录必须属于已保存的工作区".into());
     }

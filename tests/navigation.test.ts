@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { moveNavigationItem, showsDocumentExplorer, workingNavigationPages } from '../src/app/layout/navigation.ts'
+import { moveNavigationItem, navigationDropAt, showsDocumentExplorer, workingNavigationPages } from '../src/app/layout/navigation.ts'
 import { initialData, type Page } from '../src/model/index.ts'
 
 const order: Page[] = ['home', 'chat', 'neural', 'operations', 'documents']
@@ -18,6 +18,15 @@ test('家与DSH引擎不能作为排序源或落点，其他入口不能跨过�
       assert.equal(moveNavigationItem(order, 'documents', fixed, side), order)
     }
   }
+})
+
+test('鼠标按图标中点落位，可移动到首尾，原位置释放不触发保存', () => {
+  const items = order.map((page, index) => ({ page, left: index * 50, right: index * 50 + 40 }))
+  assert.deepEqual(navigationDropAt(items, 'documents', 100), { page: 'neural', side: 'before' })
+  assert.deepEqual(navigationDropAt(items, 'neural', 240), { page: 'documents', side: 'after' })
+  assert.equal(navigationDropAt(items, 'home', 220), null)
+  assert.equal(navigationDropAt(items, 'neural', NaN), null)
+  assert.equal(moveNavigationItem(order, 'neural', 'operations', 'before'), order)
 })
 
 test('顶部导航只按真实运行中的目标、任务、交付和会话点亮', () => {

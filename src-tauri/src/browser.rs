@@ -8,7 +8,7 @@ use tokio::io::AsyncReadExt;
 use url::Url;
 
 pub fn moli_binary(paths: &PortablePaths) -> Option<PathBuf> {
-    let directory = paths.root.join("bundled-runtime/browser/moli");
+    let directory = paths.component("moli");
     let filename = if cfg!(windows) { "moli.exe" } else { "moli" };
     let direct = directory.join(filename);
     if direct.is_file() {
@@ -33,7 +33,7 @@ pub async fn fetch(paths: &PortablePaths, url: &str) -> Result<Value, String> {
         return Err("浏览器读取仅支持无内嵌账号的 HTTP/HTTPS 页面".into());
     }
     let executable =
-        moli_binary(paths).ok_or("Moli 尚未安装，请检查 bundled-runtime/browser/moli")?;
+        moli_binary(paths).ok_or("Moli 尚未安装，请检查发行清单中的浏览器组件")?;
     let start = Instant::now();
     let mut command = tokio::process::Command::new(executable);
     command
@@ -45,7 +45,7 @@ pub async fn fetch(paths: &PortablePaths, url: &str) -> Result<Value, String> {
             "done",
             parsed.as_str(),
         ])
-        .current_dir(paths.data_dir.join("browser"))
+        .current_dir(paths.component("browser-home"))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
@@ -116,8 +116,7 @@ pub async fn fetch(paths: &PortablePaths, url: &str) -> Result<Value, String> {
     });
     std::fs::write(
         paths
-            .data_dir
-            .join("browser/traces")
+            .component("browser-traces")
             .join(format!("{trace_id}.json")),
         serde_json::to_vec_pretty(&trace).map_err(|e| e.to_string())?,
     )

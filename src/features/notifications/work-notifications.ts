@@ -1,4 +1,6 @@
 import type { AppData, Mission, Task, WorkNotification } from '../../model/index.ts'
+import { centerOf } from '../mission/agent-center.ts'
+import { reportRule, reportsToConsole } from '../mission/report-routing.ts'
 
 type Message = Pick<WorkNotification, 'event' | 'title' | 'detail' | 'level'>
 const LIMIT = 200
@@ -42,6 +44,7 @@ export function withWorkNotifications(previous: AppData, next: AppData, time = n
   for (const item of next.missions) {
     const before = missions.get(item.id)
     const message = missionMessage(item)
+    if (reportRule(centerOf(next), item.sessionId).since && !reportsToConsole(centerOf(next), { id: '', sessionId: item.sessionId, kind: ({ input: 'waiting', recovering: 'waiting', failed: 'failed', 'verification-failed': 'failed', verified: 'verified', ended: 'ended', stopped: 'cancelled' } as Record<string, string>)[message.event] || 'progress', summary: message.detail, createdAt: time, source: 'mission' })) continue
     if (before?.requestId === item.requestId && missionMessage(before).event === message.event) continue
     add(JSON.stringify(['mission', item.id, item.requestId, message.event]), 'mission', item, message)
   }

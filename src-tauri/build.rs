@@ -1,18 +1,21 @@
 fn main() {
     let commands = &[
         "bootstrap",
+        "factory_preset_context",
         "save_state",
         "read_document",
         "write_document",
         "workspace_files",
         "document_directory_entries",
         "select_document_directory",
+        "knowledge_archive",
         "verify_artifacts",
         "engine_start",
         "engine_stop",
         "engine_status",
         "engine_open_ui",
         "engine_ui_insert_text",
+        "engine_ui_speech",
         "engine_ui_sync",
         "speech_recognize",
         "speech_cancel",
@@ -29,6 +32,8 @@ fn main() {
         "account_balance",
         "open_account_usage",
         "wechat_watch_poll",
+        "creative_command",
+        "creative_workspace",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

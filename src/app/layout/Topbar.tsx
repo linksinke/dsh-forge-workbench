@@ -2,7 +2,7 @@
  * 顶栏固定三组：AI 官网入口、场景切换、全局操作。
  */
 
-import { Activity, FileText, Moon, RefreshCw, Search, Settings, Sun, TriangleAlert } from 'lucide-react'
+import { Activity, FileText, Moon, RefreshCw, Settings, Sun, TriangleAlert } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { AppData, Page, Theme } from '@/model'
 import { aiSites, type AiSiteId } from '@/features/ai-sites/ai-sites'
@@ -15,7 +15,6 @@ interface TopbarProps {
   notificationControl: ReactNode
   page: Page
   theme: Theme
-  onOpenPalette: () => void
   onNavigate: (page: Page, entityId?: string) => void
   onToggleTheme: () => void
   onRefreshView?: () => void
@@ -29,7 +28,6 @@ export function Topbar({
   notificationControl,
   page,
   theme,
-  onOpenPalette,
   onNavigate,
   onToggleTheme,
   onRefreshView,
@@ -57,15 +55,6 @@ export function Topbar({
       <div className="top-actions">
         {onRefreshView && <button className="icon-button" onClick={onRefreshView}
           title="刷新当前视图数据" aria-label="刷新当前视图数据"><RefreshCw size={17} /></button>}
-        <button
-          className="icon-button"
-          onClick={onOpenPalette}
-          title="搜索与命令（Ctrl K）"
-          aria-label="搜索与命令"
-          aria-keyshortcuts="Control+k"
-        >
-          <Search size={17} />
-        </button>
         <button
           className="icon-button"
           onClick={onToggleTheme}

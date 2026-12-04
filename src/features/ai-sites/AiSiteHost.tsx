@@ -3,7 +3,9 @@ import { listen } from '@tauri-apps/api/event'
 import { LoaderCircle, RefreshCw } from 'lucide-react'
 import { call, native } from '@/lib/native'
 import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
-import { inlineHostBounds, nativeOverlayLayoutEvent, type InlineBounds } from '@/features/chat/engine-ui-layout'
+import { inlineHostBounds, type InlineBounds } from '@/features/chat/engine-ui-layout'
+import { createNativeHostPlacement } from '@/lib/native-host-placement'
+import { observeNativeHost } from '@/lib/native-host-events'
 import { aiSite, type AiSiteId } from './ai-sites'
 
 export interface SiteNavigation { id: string; action: 'navigate' | 'back' | 'forward' | 'reload'; url?: string }
@@ -44,40 +46,21 @@ export function AiSiteHost({ site, navigation, onLocation }: { site: AiSiteId; n
     if (blocked) { void synchronize({ site, owner, visible: false }).catch(value => setError(String(value))); return }
     const element = host.current
     if (!element) return
-    let disposed = false, frame = 0, busy = false, previous = ''
-    let pending: Request | undefined
     setReady(false); setError('')
-    const drain = async () => {
-      if (busy) return
-      busy = true
-      while (pending && !disposed) {
-        const request = pending; pending = undefined
-        try {
-          const result = await synchronize(request)
-          if (!disposed) { setReady(true); setError(''); if (result.url) callback.current({ site, url: result.url }) }
-        } catch (value) { if (!disposed) setError(String(value)) }
-      }
-      busy = false
-    }
-    const place = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
+    const placement = createNativeHostPlacement({
+      read: () => {
         const bounds = inlineHostBounds(element)
         const request = { site, owner, visible: Boolean(bounds) && !document.hidden, bounds, navigation: wanted.current }
-        const key = JSON.stringify(request)
-        if (key === previous) return
-        previous = key; pending = request; void drain()
-      })
-    }
-    const observer = new ResizeObserver(place); observer.observe(element)
-    placeCurrent.current = place
-    window.addEventListener('resize', place); window.addEventListener('scroll', place, true)
-    window.addEventListener(nativeOverlayLayoutEvent, place); document.addEventListener('visibilitychange', place)
-    place()
+        return { request, key: JSON.stringify(request) }
+      },
+      send: synchronize,
+      success: result => { setReady(true); setError(''); if (result.url) callback.current({ site, url: result.url }) },
+      failure: value => setError(String(value)),
+    })
+    placeCurrent.current = placement.place
+    const unobserve = observeNativeHost(element, placement.place, placement.recover)
     return () => {
-      disposed = true; pending = undefined; placeCurrent.current = () => {}; cancelAnimationFrame(frame); observer.disconnect()
-      window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true)
-      window.removeEventListener(nativeOverlayLayoutEvent, place); document.removeEventListener('visibilitychange', place)
+      placement.dispose(); unobserve(); placeCurrent.current = () => {}
       void synchronize({ site, owner, visible: false }).catch(() => undefined)
     }
   }, [site, owner, blocked, retry])

@@ -1,5 +1,8 @@
 .neural-space{height:100%;min-height:420px;display:flex;flex-direction:column;position:relative;overflow:hidden;background:#0d0c16;color:#dddceb;--neural-label:#100e1cdb;--neural-label-line:#81719a40;--neural-text:#d5cfe4}
 .neural-canvas{position:relative;flex:1;min-height:250px;overflow:hidden;isolation:isolate}
+.neural-spatial,.neural-canvas>svg,.neural-space-mode,.neural-controls{-webkit-user-select:none;user-select:none}
+.neural-canvas>svg{touch-action:none}
+.neural-detail{-webkit-user-select:text;user-select:text}
 .neural-glow-canvas,.neural-canvas>svg{width:100%;height:100%;position:absolute;inset:0;display:block}
 .neural-glow-canvas{pointer-events:none}.neural-canvas>svg{touch-action:none;overscroll-behavior:contain;user-select:none;cursor:grab;overflow:hidden}.neural-canvas>svg:active{cursor:grabbing}
 .neural-summary{font-size:10px;color:#a69db8;background:#100e1a99;border:1px solid #675d7a33;border-radius:20px;padding:6px 10px;white-space:nowrap;pointer-events:none;backdrop-filter:blur(8px)}

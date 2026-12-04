@@ -1,5 +1,6 @@
 import type { AppData, WorkNotification } from '../../model/index.ts'
 import { contentText, type WireEvent } from '../chat/conversation.ts'
+import { reportsToConsole, reportRule, validateReportRules, type ConversationReportRule } from './report-routing.ts'
 
 export type AgentState = 'unknown' | 'idle' | 'running' | 'waiting' | 'ended' | 'failed' | 'cancelled'
 export interface TaskIdentity { missionId: string; code: string; stem: string; createdAt: string }
@@ -25,6 +26,7 @@ export interface VoiceSettings {
   cooldownSeconds: number
 }
 export interface AgentCenterState {
+  reporting?: ConversationReportRule[]
   prefix: string; hubName: string; sequences: Record<string, number>; tasks: TaskIdentity[]; agents: NamedAgent[]
   receipts: AgentReceipt[]; voice: VoiceSettings; deliveries: VoiceDelivery[]
 }
@@ -152,6 +154,12 @@ export function collectReceipts(data: AppData, sessions: AgentSession[], observa
       if(event.seq<=last)continue
       const result=eventReceipt(event)
       if(result) {
+        if (result.kind === 'ended') {
+          const start = events.filter(item => item.seq < event.seq && item.type === 'turn/start').at(-1)
+          const reply = start && events.filter(item => item.seq > start.seq && item.seq < event.seq && item.type === 'assistant/message').at(-1)
+          const text = reply && contentText((reply.data.message as {content?:unknown}|undefined)?.content).slice(0,600)
+          if (text) result.summary += `\n${text}`
+        }
         if(result.status)agent.status=result.status
         additions.push({id:`engine:${agent.sessionId}:${event.seq}`,sessionId:agent.sessionId,missionId:agent.missionId,...result,summary:result.summary,createdAt:event.time>0&&Number.isFinite(new Date(event.time).getTime())?new Date(event.time).toISOString():time,source:'engine',seq:event.seq,replayed:!event.time||event.time<since})
       }
@@ -164,14 +172,16 @@ export function collectReceipts(data: AppData, sessions: AgentSession[], observa
   state.receipts=appendReceipts(state,additions)
   if(JSON.stringify(state)===JSON.stringify(previous))return data
   const existing=new Set(data.notifications.map(n=>n.id))
-  const notices:WorkNotification[]=additions.filter(r=>!r.replayed&&['ended','failed'].includes(r.kind)&&state.agents.find(a=>a.sessionId===r.sessionId)?.role==='branch'&&data.missions.some(m=>m.id===r.missionId)).map<WorkNotification>(r=>({id:`agent-receipt:${r.id}`,kind:'mission',entityId:r.missionId!,sceneId:data.missions.find(m=>m.id===r.missionId)!.sceneId,event:`branch-${r.kind}`,title:r.kind==='ended'?'并行节点返回回执':'并行节点执行异常',detail:`${namedSession({agentCenter:state},r.sessionId)}\n${r.summary}`,createdAt:r.createdAt,level:r.kind==='failed'?'error':'info',read:false})).filter(n=>!existing.has(n.id))
+  const notices:WorkNotification[]=additions.filter(r=>reportsToConsole(state,r)&&['ended','failed'].includes(r.kind)&&state.agents.find(a=>a.sessionId===r.sessionId)?.role==='branch'&&data.missions.some(m=>m.id===r.missionId)).map<WorkNotification>(r=>({id:`agent-receipt:${r.id}`,kind:'mission',entityId:r.missionId!,sessionId:r.sessionId,sceneId:data.missions.find(m=>m.id===r.missionId)!.sceneId,event:`branch-${r.kind}`,title:r.kind==='ended'?'并行节点返回回执':'并行节点执行异常',detail:`${namedSession({agentCenter:state},r.sessionId)}\n${r.summary}`,createdAt:r.createdAt,level:r.kind==='failed'?'error':'info',read:false})).filter(n=>!existing.has(n.id))
   return {...data,agentCenter:state,notifications:notices.length?[...notices.reverse(),...data.notifications].slice(0,200):data.notifications}
 }
 
 export const receiptLabels:Record<string,string>={running:'执行中',progress:'进度',waiting:'待处理',ended:'执行结束',verified:'核验通过',failed:'异常',cancelled:'已停止',scheduled:'已调度'}
 export function eligibleSpeech(state:AgentCenterState,receipt:AgentReceipt) {
+  if (!reportsToConsole(state,receipt) || !reportRule(state,receipt.sessionId).voice) return false
   const conversationEnded=state.voice.scope!=='important'&&receipt.kind==='ended'&&receipt.source==='engine'&&state.agents.find(agent=>agent.sessionId===receipt.sessionId)?.role==='conversation'
-  return state.voice.enabled&&!receipt.replayed&&!state.voice.mutedTasks.includes(receipt.missionId||'')&&!state.deliveries.some(d=>d.receiptId===receipt.id)&& (state.voice.scope!=='important'&&receipt.kind==='verified'||conversationEnded||state.voice.scope==='all'&&receipt.kind==='ended'&&receipt.source==='engine')
+  const conversationImportant=['failed','waiting'].includes(receipt.kind)&&!receipt.missionId
+  return state.voice.enabled&&!receipt.replayed&&!state.voice.mutedTasks.includes(receipt.missionId||'')&&!state.deliveries.some(d=>d.receiptId===receipt.id)&& (conversationImportant||state.voice.scope!=='important'&&receipt.kind==='verified'||conversationEnded||state.voice.scope==='all'&&receipt.kind==='ended'&&receipt.source==='engine')
 }
 
 function normalizeVoice(value: unknown): VoiceSettings {
@@ -192,5 +202,5 @@ export function validateAgentCenter(value: unknown): AgentCenterState {
   if(!v||typeof v!=='object'||Array.isArray(v)||!string(v.prefix)||!/^[A-Za-z0-9_-]{1,12}$/.test(v.prefix)||!string(v.hubName)||!v.hubName.trim()||v.hubName.length>40||!v.sequences||typeof v.sequences!=='object'||Array.isArray(v.sequences)||Object.values(v.sequences).some(x=>!Number.isSafeInteger(x)||x<0)||!Array.isArray(v.tasks)||!Array.isArray(v.agents)||!Array.isArray(v.receipts)||!Array.isArray(v.deliveries))throw new Error('智能体身份或回执配置损坏，原数据已保留')
   if(v.tasks.some(t=>!t||![t.missionId,t.code,t.stem,t.createdAt].every(string))||!unique(v.tasks,'missionId')||!unique(v.tasks,'code')||v.agents.some(a=>!a||![a.sessionId,a.name].every(string)||!['main','branch','conversation'].includes(a.role)||!['unknown','idle','running','waiting','ended','failed','cancelled'].includes(a.status)||!Number.isSafeInteger(a.ordinal)||a.ordinal<0||a.lastSeq!==undefined&&(!Number.isSafeInteger(a.lastSeq)||a.lastSeq<0)||a.mode!==undefined&&!['unknown','one-shot','continuable'].includes(a.mode))||!unique(v.agents,'sessionId')||v.receipts.some(r=>!r||![r.id,r.sessionId,r.kind,r.summary,r.createdAt].every(string)||!['engine','mission'].includes(r.source)||r.replayed!==undefined&&typeof r.replayed!=='boolean')||!unique(v.receipts,'id')||v.deliveries.some(d=>!d||![d.receiptId,d.at].every(string)||!['reserved','spoken','failed'].includes(d.status))||!unique(v.deliveries,'receiptId'))throw new Error('智能体身份或回执字段损坏，原数据已保留')
   if(v.agents.some(a=>[a.missionId,a.parentSessionId,a.observedAt,a.error].some(x=>x!==undefined&&!string(x))||a.historyGap!==undefined&&typeof a.historyGap!=='boolean')||v.receipts.some(r=>r.missionId!==undefined&&!string(r.missionId)||r.seq!==undefined&&(!Number.isSafeInteger(r.seq)||r.seq<0))||v.deliveries.some(d=>d.error!==undefined&&!string(d.error)))throw new Error('智能体关联字段损坏，原数据已保留')
-  return {...v,voice,receipts:v.receipts.slice(0,800),deliveries:v.deliveries.slice(-800)}
+  return {...v,voice,reporting:validateReportRules(v.reporting),receipts:v.receipts.slice(0,800),deliveries:v.deliveries.slice(-800)}
 }

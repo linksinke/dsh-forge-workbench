@@ -9,6 +9,7 @@ import { clusterLayout, edgeCurve, nodeRadius, seedOf, topologyKey, type Point }
 import { NeuralCanvas } from './NeuralCanvas'
 import type { Neural3DApi, SpatialAnchor } from './NeuralSpace3D'
 import { neuralAppearance } from './neural-appearance'
+import { isNodeClick, nodeGesture, type NodeGesture } from './neural-gesture'
 import { boundedPan, neuralScreenPoint, nodeDetailPosition, wheelZoomFactor, zoomNeuralAt, type NeuralViewport } from './neural-viewport'
 import './neural.css'
 
@@ -51,7 +52,13 @@ export function NeuralSpace({ data, sessions, engine = { status: 'stopped' }, se
   const container = useRef<HTMLDivElement>(null)
   const svg = useRef<SVGSVGElement>(null)
   const detail = useRef<HTMLElement>(null)
-  const dragging = useRef<{ node?: string; pointer: number; startX: number; startY: number; x: number; y: number; moved: boolean } | null>(null)
+  const dragging = useRef<{ node?: string; pointer: number; startX: number; startY: number; x: number; y: number; moved: boolean; gesture: NodeGesture } | null>(null)
+  const lastNodeClick = useRef({ id: '', at: 0 })
+  useEffect(() => {
+    const cancel = () => { const pointer = dragging.current?.pointer; dragging.current = null; lastNodeClick.current = { id: '', at: 0 }; if (pointer !== undefined && svg.current?.hasPointerCapture(pointer)) svg.current.releasePointerCapture(pointer) }
+    window.addEventListener('blur', cancel); window.addEventListener('resize', cancel); document.addEventListener('visibilitychange', cancel)
+    return () => { cancel(); window.removeEventListener('blur', cancel); window.removeEventListener('resize', cancel); document.removeEventListener('visibilitychange', cancel) }
+  }, [])
   const scheduleInteraction = () => {
     if (interactionFrame.current) return
     interactionFrame.current = requestAnimationFrame(() => {
@@ -175,13 +182,14 @@ export function NeuralSpace({ data, sessions, engine = { status: 'stopped' }, se
     return matrix ? new DOMPoint(clientX, clientY).matrixTransform(matrix) : { x: clientX, y: clientY }
   }
   const begin = useCallback((event: PointerEvent<SVGElement>, item?: NeuralNode) => {
-    if (event.button !== 0 && event.button !== 1 || dragging.current) return
+    if (event.button !== 0 && event.button !== 1 || !event.isPrimary || dragging.current) return
+    lastNodeClick.current = { id: '', at: 0 }
     event.preventDefault()
     event.stopPropagation()
     if (event.button === 1) item = undefined
     const start = point(event.clientX, event.clientY)
     const origin = item ? pendingPositions.current?.[item.id] || placed[item.id] : viewRef.current.pan
-    dragging.current = { node: item?.id, pointer: event.pointerId, startX: start.x, startY: start.y, x: origin.x, y: origin.y, moved: false }
+    dragging.current = { node: item?.id, pointer: event.pointerId, startX: start.x, startY: start.y, x: origin.x, y: origin.y, moved: false, gesture: nodeGesture(event, performance.now()) }
     svg.current?.setPointerCapture(event.pointerId)
   }, [placed])
   const workingCount = graph.nodes.filter(item => neuralAppearance(item, runtimeLive).glowing && item.kind !== 'workspace').length
@@ -204,7 +212,7 @@ export function NeuralSpace({ data, sessions, engine = { status: 'stopped' }, se
               aria-label={`${categories.find(category => category.kind === item.kind)!.title} ${item.title}${activityLabel(item) ? `，${activityLabel(item)}` : ''}`}
               onPointerDown={event => begin(event, item)} onPointerEnter={() => { if (!dragging.current) setHovered(item.id) }} onPointerLeave={() => setHovered('')}
               onFocus={() => setHovered(item.id)} onBlur={() => setHovered('')}
-              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectNode(item.id) } }} onDoubleClick={() => open(item)}>
+              onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); selectNode(item.id) } }} onDoubleClick={() => { if (lastNodeClick.current.id === item.id && performance.now() - lastNodeClick.current.at < 500) open(item) }}>
               <circle className="neural-hit-target" r={Math.max(19, nodeRadius(item) * 3)} />
               <circle className="neural-kernel" r={nodeRadius(item) * .35} fill={neuralAppearance(item, runtimeLive).color} />
               {showLabel && <g className="neural-node-label" transform={`translate(${labelShiftX} 0)`}><rect x={-labelWidth / 2} y={labelY} width={labelWidth} height={item.kind === 'workspace' ? 23 : 18} rx="6" /><text textAnchor="middle" y={labelY + (item.kind === 'workspace' ? 16 : 12.5)}>{label}</text>{item.activity !== 'idle' && item.kind !== 'workspace' && <text className={`neural-state-label ${item.activity}`} textAnchor="middle" y={labelY + 32}>{activityLabel(item)}</text>}</g>}
@@ -230,7 +238,7 @@ export function NeuralSpace({ data, sessions, engine = { status: 'stopped' }, se
         }} onPointerUp={event => {
           const current = dragging.current
           if (!current || current.pointer !== event.pointerId) return
-          if (!current.moved) selectNode(current.node || '')
+          if (isNodeClick(current.gesture, event, current.moved, performance.now())) { lastNodeClick.current = { id: current.node || '', at: performance.now() }; selectNode(current.node || '') }
           dragging.current = null
           if (svg.current?.hasPointerCapture(event.pointerId)) svg.current.releasePointerCapture(event.pointerId)
         }} onPointerCancel={() => { dragging.current = null }} onLostPointerCapture={() => { dragging.current = null }} onAuxClick={event => { if (event.button === 1) event.preventDefault() }}>

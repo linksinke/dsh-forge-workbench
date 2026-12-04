@@ -17,6 +17,7 @@ pub struct PortablePaths {
     pub data_dir: PathBuf,
     pub workspace_dir: PathBuf,
     pub engine_home: PathBuf,
+    pub layout_version: u64,
 }
 
 impl PortablePaths {
@@ -38,7 +39,7 @@ impl PortablePaths {
         for variable in ["TEMP", "TMP", "TMPDIR", "SQLITE_TMPDIR"] {
             std::env::set_var(variable, &temporary);
         }
-        let webview = paths.root.join("bundled-runtime/webview2");
+        let webview = paths.component("webview2");
         if webview.join("msedgewebview2.exe").is_file() {
             std::env::set_var("WEBVIEW2_BROWSER_EXECUTABLE_FOLDER", &webview);
         }
@@ -48,13 +49,30 @@ impl PortablePaths {
     pub fn create(root: PathBuf) -> Result<Self, String> {
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
         let root = dunce::canonicalize(root).map_err(|e| e.to_string())?;
+        let marker = root.join("layout.json");
+        let layout_version = if marker.exists() {
+            let text = std::fs::read_to_string(&marker).map_err(|e| e.to_string())?;
+            let value: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|_| "目录标识损坏")?;
+            let contract: serde_json::Value = serde_json::from_str(include_str!("../../integrations/portable-layout.json")).map_err(|_| "目录合同无效")?;
+            if value["layoutVersion"] != 2 || value["roots"] != contract["roots"] {
+                return Err("目录标识版本或根映射不受支持".into());
+            }
+            for old in ["data/app", "程序工作区", "场景工作区"] {
+                if root.join(old).exists() { return Err("发现旧版数据与新版目录标识并存，请先核验迁移，不自动创建空历史".into()); }
+            }
+            2
+        } else {
+            if root.join("runtime").exists() { return Err("新版目录缺少layout.json，拒绝按旧版启动".into()); }
+            1
+        };
+        let mut paths = Self { data_dir: root.join("data"), workspace_dir: PathBuf::new(), engine_home: root.join("data/engine"), root, layout_version };
+        paths.workspace_dir = paths.component("workspace");
+        // Verify existing path components before creating or opening any mutable state.
+        for key in ["state", "config", "engine-home", "webview", "browser-home", "browser-traces", "home", "workspace", "scenes", "creative-state", "creative-config", "local-policy", "message-policy", "node-cache", "npm-cache"] {
+            let target = paths.component(key);
+            paths.create_managed(&target)?;
+        }
         for relative in [
-            "data/app",
-            "data/engine",
-            "data/webview",
-            "data/browser/profiles",
-            "data/browser/downloads",
-            "data/browser/traces",
             "data/logs",
             "data/logs/runtime",
             "data/logs/audit",
@@ -62,40 +80,50 @@ impl PortablePaths {
             "data/logs/archive",
             "data/backups",
             "data/tmp",
-            "data/home",
-            "data/home/AppData/Local",
-            "data/home/AppData/Roaming",
-            "data/home/.cache",
-            "data/home/.config",
-            "data/home/.local/share",
-            "程序工作区",
-            "场景工作区",
         ] {
-            std::fs::create_dir_all(root.join(relative)).map_err(|e| e.to_string())?;
+            paths.create_managed(&paths.root.join(relative))?;
         }
-        for directory in PORTABLE_HOME_DIRECTORIES {
-            std::fs::create_dir_all(root.join("data/home").join(directory))
-                .map_err(|e| e.to_string())?;
+        for directory in PORTABLE_HOME_DIRECTORIES.iter().copied().chain(["AppData/Local", "AppData/Roaming", ".cache", ".config", ".local/share"]) {
+            paths.create_managed(&paths.component("home").join(directory))?;
         }
-        Ok(Self {
-            data_dir: root.join("data"),
-            workspace_dir: root.join("程序工作区"),
-            engine_home: root.join("data/engine"),
-            root,
-        })
+        if layout_version == 2 {
+            for directory in ["extensions/installed", "extensions/sources", "data/memory", "data/assets", "data/cache/downloads", "data/cache/indexes", "data/cache/previews", "workspaces/projects"] {
+                paths.create_managed(&paths.root.join(directory))?;
+            }
+        }
+        Ok(paths)
     }
 
+    fn create_managed(&self, target: &Path) -> Result<(), String> {
+        let mut current = target;
+        while current != self.root {
+            if let Ok(metadata) = std::fs::symlink_metadata(current) {
+                #[cfg(windows)]
+                let link = { use std::os::windows::fs::MetadataExt; metadata.file_attributes() & 0x400 != 0 };
+                #[cfg(not(windows))]
+                let link = metadata.file_type().is_symlink();
+                if link { return Err("程序管理目录不能通过链接跳转".into()); }
+            }
+            current = current.parent().ok_or("目录根无效")?;
+        }
+        std::fs::create_dir_all(target).map_err(|e| e.to_string())
+    }
+
+    pub fn component(&self, key: &str) -> PathBuf {
+        let contract: serde_json::Value = serde_json::from_str(include_str!("../../integrations/portable-layout.json")).expect("embedded layout contract");
+        self.root.join(contract["paths"][key][(self.layout_version - 1) as usize].as_str().expect("known layout key"))
+    }
+
+    pub fn database(&self) -> PathBuf { self.component("state").join("workbench.sqlite") }
+
+    pub fn scenes(&self) -> PathBuf { self.component("scenes") }
+
     pub fn node(&self) -> PathBuf {
-        self.root.join(if cfg!(windows) {
-            "bundled-runtime/node/node.exe"
-        } else {
-            "bundled-runtime/node/bin/node"
-        })
+        self.component("node").join(if cfg!(windows) { "node.exe" } else { "bin/node" })
     }
 
     pub fn engine_entry(&self) -> PathBuf {
-        self.root
-            .join("bundled-runtime/engine/node_modules/@deepseek-ai/dsh/lib/bin.js")
+        self.component("engine").join("node_modules/@deepseek-ai/dsh/lib/bin.js")
     }
 
     pub fn resolve_document(
@@ -119,7 +147,7 @@ impl PortablePaths {
         } else {
             self.workspace_dir.join(requested)
         };
-        let mut roots = vec![self.workspace_dir.clone(), self.root.join("场景工作区")];
+        let mut roots = vec![self.workspace_dir.clone(), self.scenes()];
         roots.extend_from_slice(scene_roots);
         let parent = candidate.parent().ok_or("文档必须有父目录")?;
         let mut ancestor = parent;
@@ -165,6 +193,24 @@ impl PortablePaths {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layout_v2_has_separate_state_config_and_workspaces() {
+        let root = std::env::temp_dir().join(format!("forge-layout-v2-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&root).unwrap();
+        let contract: serde_json::Value = serde_json::from_str(include_str!("../../integrations/portable-layout.json")).unwrap();
+        std::fs::write(root.join("layout.json"), serde_json::json!({"layoutVersion": 2, "roots": contract["roots"]}).to_string()).unwrap();
+        let paths = PortablePaths::create(root.clone()).unwrap();
+        assert_eq!(paths.layout_version, 2);
+        assert_eq!(paths.database(), paths.root.join("data/state/app/workbench.sqlite"));
+        assert_eq!(paths.component("config"), paths.root.join("data/config/app"));
+        assert_eq!(paths.workspace_dir, paths.root.join("workspaces/default"));
+        assert!(paths.engine_home.ends_with("data/engine"));
+        assert!(!root.join("data/app").exists());
+        std::fs::create_dir_all(root.join("data/app")).unwrap();
+        assert!(PortablePaths::create(root.clone()).is_err());
+        std::fs::remove_dir_all(root).unwrap();
+    }
 
     #[test]
     fn document_paths_reject_traversal_and_outside_roots() {

@@ -21,7 +21,9 @@
     {
       "description": "A list of capabilities.",
       "type": "object",
-      "required": ["capabilities"],
+      "required": [
+        "capabilities"
+      ],
       "properties": {
         "capabilities": {
           "description": "The list of capabilities.",
@@ -37,7 +39,10 @@
     "Capability": {
       "description": "A grouping and boundary mechanism developers can use to isolate access to the IPC layer.\n\nIt controls application windows' and webviews' fine grained access to the Tauri core, application, or plugin commands. If a webview or its window is not matching any capability then it has no access to the IPC layer at all.\n\nThis can be done to create groups of windows, based on their required system access, which can reduce impact of frontend vulnerabilities in less privileged windows. Windows can be added to a capability by exact name (e.g. `main-window`) or glob patterns like `*` or `admin-*`. A Window can have none, one, or multiple associated capabilities.\n\n## Example\n\n```json { \"identifier\": \"main-user-files-write\", \"description\": \"This capability allows the `main` window on macOS and Windows access to `filesystem` write related commands and `dialog` commands to enable programmatic access to files selected by the user.\", \"windows\": [ \"main\" ], \"permissions\": [ \"core:default\", \"dialog:open\", { \"identifier\": \"fs:allow-write-text-file\", \"allow\": [{ \"path\": \"$HOME/test.txt\" }] }, ], \"platforms\": [\"macOS\",\"windows\"] } ```",
       "type": "object",
-      "required": ["identifier", "permissions"],
+      "required": [
+        "identifier",
+        "permissions"
+      ],
       "properties": {
         "description": {
           "description": "Description of what the capability is intended to allow on associated windows.\n\nIt should contain a description of what the grouped permissions should allow.\n\n## Example\n\nThis capability allows the `main` window access to `filesystem` write related commands and `dialog` commands to enable programmatic access to files selected by the user.",
@@ -63,7 +68,10 @@
         },
         "platforms": {
           "description": "Limit which target platforms this capability applies to.\n\nBy default all platforms are targeted.\n\n## Example\n\n`[\"macOS\",\"windows\"]`",
-          "type": ["array", "null"],
+          "type": [
+            "array",
+            "null"
+          ],
           "items": {
             "$ref": "#/definitions/Target"
           }
@@ -98,7 +106,9 @@
     "CapabilityRemote": {
       "description": "Configuration for remote URLs that are associated with the capability.",
       "type": "object",
-      "required": ["urls"],
+      "required": [
+        "urls"
+      ],
       "properties": {
         "urls": {
           "description": "Remote domains this capability refers to using the [URLPattern standard](https://urlpattern.spec.whatwg.org/).\n\n## Examples\n\n- \"https://*.mydomain.dev\": allows subdomains of mydomain.dev - \"https://mydomain.dev/api/*\": allows any subpath of mydomain.dev/api",
@@ -141,6 +151,18 @@
           "type": "string",
           "const": "allow-browser-fetch",
           "markdownDescription": "Enables the browser_fetch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the creative_command command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-creative-command",
+          "markdownDescription": "Enables the creative_command command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the creative_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-creative-workspace",
+          "markdownDescription": "Enables the creative_workspace command without any pre-configured scope."
         },
         {
           "description": "Enables the diagnostics command without any pre-configured scope.",
@@ -197,6 +219,12 @@
           "markdownDescription": "Enables the engine_ui_insert_text command without any pre-configured scope."
         },
         {
+          "description": "Enables the engine_ui_speech command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-engine-ui-speech",
+          "markdownDescription": "Enables the engine_ui_speech command without any pre-configured scope."
+        },
+        {
           "description": "Enables the engine_ui_sync command without any pre-configured scope.",
           "type": "string",
           "const": "allow-engine-ui-sync",
@@ -207,6 +235,18 @@
           "type": "string",
           "const": "allow-engine-unsubscribe",
           "markdownDescription": "Enables the engine_unsubscribe command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the factory_preset_context command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-factory-preset-context",
+          "markdownDescription": "Enables the factory_preset_context command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the knowledge_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-knowledge-archive",
+          "markdownDescription": "Enables the knowledge_archive command without any pre-configured scope."
         },
         {
           "description": "Enables the learning_browser_sync command without any pre-configured scope.",
@@ -317,6 +357,18 @@
           "markdownDescription": "Denies the browser_fetch command without any pre-configured scope."
         },
         {
+          "description": "Denies the creative_command command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-creative-command",
+          "markdownDescription": "Denies the creative_command command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the creative_workspace command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-creative-workspace",
+          "markdownDescription": "Denies the creative_workspace command without any pre-configured scope."
+        },
+        {
           "description": "Denies the diagnostics command without any pre-configured scope.",
           "type": "string",
           "const": "deny-diagnostics",
@@ -371,6 +423,12 @@
           "markdownDescription": "Denies the engine_ui_insert_text command without any pre-configured scope."
         },
         {
+          "description": "Denies the engine_ui_speech command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-engine-ui-speech",
+          "markdownDescription": "Denies the engine_ui_speech command without any pre-configured scope."
+        },
+        {
           "description": "Denies the engine_ui_sync command without any pre-configured scope.",
           "type": "string",
           "const": "deny-engine-ui-sync",
@@ -381,6 +439,18 @@
           "type": "string",
           "const": "deny-engine-unsubscribe",
           "markdownDescription": "Denies the engine_unsubscribe command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the factory_preset_context command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-factory-preset-context",
+          "markdownDescription": "Denies the factory_preset_context command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the knowledge_archive command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-knowledge-archive",
+          "markdownDescription": "Denies the knowledge_archive command without any pre-configured scope."
         },
         {
           "description": "Denies the learning_browser_sync command without any pre-configured scope.",
@@ -459,6 +529,18 @@
           "type": "string",
           "const": "deny-write-document",
           "markdownDescription": "Denies the write_document command without any pre-configured scope."
+        },
+        {
+          "description": "Prepare immutable first-party presets for the trusted workbench only",
+          "type": "string",
+          "const": "factory-presets",
+          "markdownDescription": "Prepare immutable first-party presets for the trusted workbench only"
+        },
+        {
+          "description": "主工作台持久知识档案导入、读取和分类",
+          "type": "string",
+          "const": "knowledge-archive",
+          "markdownDescription": "主工作台持久知识档案导入、读取和分类"
         },
         {
           "description": "便携工作台的受信主窗口业务接口",
@@ -2626,14 +2708,20 @@
               "properties": {
                 "allow": {
                   "description": "Data that defines what is allowed by the scope.",
-                  "type": ["array", "null"],
+                  "type": [
+                    "array",
+                    "null"
+                  ],
                   "items": {
                     "$ref": "#/definitions/Value"
                   }
                 },
                 "deny": {
                   "description": "Data that defines what is denied by the scope. This should be prioritized by validation logic.",
-                  "type": ["array", "null"],
+                  "type": [
+                    "array",
+                    "null"
+                  ],
                   "items": {
                     "$ref": "#/definitions/Value"
                   }
@@ -2649,7 +2737,9 @@
               }
             }
           ],
-          "required": ["identifier"]
+          "required": [
+            "identifier"
+          ]
         }
       ]
     },
@@ -2659,27 +2749,37 @@
         {
           "description": "MacOS.",
           "type": "string",
-          "enum": ["macOS"]
+          "enum": [
+            "macOS"
+          ]
         },
         {
           "description": "Windows.",
           "type": "string",
-          "enum": ["windows"]
+          "enum": [
+            "windows"
+          ]
         },
         {
           "description": "Linux.",
           "type": "string",
-          "enum": ["linux"]
+          "enum": [
+            "linux"
+          ]
         },
         {
           "description": "Android.",
           "type": "string",
-          "enum": ["android"]
+          "enum": [
+            "android"
+          ]
         },
         {
           "description": "iOS.",
           "type": "string",
-          "enum": ["iOS"]
+          "enum": [
+            "iOS"
+          ]
         }
       ]
     },

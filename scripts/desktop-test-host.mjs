@@ -7,7 +7,8 @@ const root = resolve(process.argv[2] ?? join(cacheRoot, 'desktop-test'));
 await mkdir(join(root, 'data'), { recursive: true });
 const requests = [];
 const streams = new Set();
-const artifact = join(root, '场景工作区', 'daily', 'desktop-proof.md');
+const { layout } = await import('../integrations/portable-layout.mjs');
+const artifact = join(layout(root).path('scenes'), 'daily', 'desktop-proof.md');
 const sse = value => `event: ${value.type}\ndata: ${JSON.stringify(value)}\n\n`;
 const server = createServer(async (request, response) => {
   if (request.method === 'GET') {

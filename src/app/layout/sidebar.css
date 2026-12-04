@@ -80,6 +80,8 @@
 .nav-movable-items{flex:1;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--accent) 24%,transparent) transparent}
 .nav-group-divider{width:1px;height:27px;background:var(--line);flex-shrink:0;margin-inline:5px}
 .desktop.icon-navigation .top-navigation .nav-item.fixed{transform:none;cursor:pointer}
+.desktop.icon-navigation .top-navigation .nav-item:not(.fixed){cursor:grab;touch-action:none;user-select:none}
+.desktop.icon-navigation .top-navigation .nav-movable-items.is-dragging .nav-item{cursor:grabbing;transform:none;transition:none}
 
 .desktop.icon-navigation .top-navigation .nav-item {
   --wave-y: 0px;

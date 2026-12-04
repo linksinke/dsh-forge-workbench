@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { AppData, WorkNotification } from '@/model'
 import { centerOf, eligibleSpeech, type AgentCenterState, type AgentReceipt } from './agent-center.ts'
 import { receiptSpeechText } from './receipt-speech.ts'
+import { reportRule, reportsToConsole } from './report-routing.ts'
 
 export interface SpeechVoiceOption { id:string; name:string; lang:string; local:boolean }
 export interface ReceiptSpeechControl {
@@ -12,8 +13,13 @@ type Change=(fn:(s:AppData)=>AppData)=>void
 type Announcement={id:string;priority:number;receipt?:AgentReceipt;notification?:WorkNotification}
 
 const importantEvents=new Set(['input','recovering','failed','verification-failed','branch-failed'])
-export function eligibleNotificationSpeech(state:AgentCenterState,item:WorkNotification) {
+export function eligibleNotificationSpeech(state:AgentCenterState,item:WorkNotification,sessionId?:string) {
   const id=`notification:${item.id}`
+  sessionId=item.sessionId || sessionId
+  if (sessionId) {
+    const rule=reportRule(state,sessionId)
+    if (!rule.voice || !reportsToConsole(state,{id,sessionId,kind:importantEvents.has(item.event)||item.level==='error'?'failed':'verified',summary:item.detail,createdAt:item.createdAt,source:'mission'})) return false
+  }
   if(!state.voice.enabled||state.deliveries.some(delivery=>delivery.receiptId===id))return false
   if(importantEvents.has(item.event)||item.level==='error')return true
   return state.voice.scope!=='important'&&item.event==='done'
@@ -60,7 +66,7 @@ export function useReceiptSpeech(data:AppData|undefined, update:Change, persist:
       const latest=current.current
       if(!latest||!live.current)return
       const state=centerOf(latest),batch=pending.current.splice(0,8)
-      const selected=batch.filter(item=>item.receipt?eligibleSpeech(state,item.receipt):item.notification?eligibleNotificationSpeech(state,item.notification):false)
+      const selected=batch.filter(item=>item.receipt?eligibleSpeech(state,item.receipt):item.notification?eligibleNotificationSpeech(state,item.notification,latest.missions.find(m=>m.id===item.notification!.entityId)?.sessionId):false)
       if(!selected.length){scheduleRef.current();return}
       busy.current=true
       const ids=selected.map(item=>item.id)
@@ -70,7 +76,15 @@ export function useReceiptSpeech(data:AppData|undefined, update:Change, persist:
       void persist(source=>{
         const center=centerOf(source),known=new Set(center.deliveries.map(item=>item.receiptId))
         return {...source,agentCenter:{...center,deliveries:[...center.deliveries,...ids.filter(id=>!known.has(id)).map(receiptId=>({receiptId,status:'reserved' as const,at:new Date().toISOString()}))].slice(-800)}}
-      }).then(()=>speak(text)).then(()=>{
+      }).then(()=>{
+        const source=current.current
+        if (!source) throw new Error('工作台已关闭，播报取消')
+        const currentState=centerOf(source)
+        // Reservation may await disk I/O; recheck current routing before emitting audio.
+        const checkState={...currentState,deliveries:currentState.deliveries.filter(item=>!ids.includes(item.receiptId))}
+        if (!selected.every(item=>item.receipt?eligibleSpeech(checkState,item.receipt):item.notification?eligibleNotificationSpeech(checkState,item.notification,source.missions.find(m=>m.id===item.notification!.entityId)?.sessionId):false)) throw new Error('上报或播报规则已改变，本批播报取消')
+        return speak(text)
+      }).then(()=>{
         update(source=>{const center=centerOf(source);return {...source,agentCenter:{...center,deliveries:center.deliveries.map(item=>ids.includes(item.receiptId)?{...item,status:'spoken' as const,at:new Date().toISOString(),error:undefined}:item)}}})
       }).catch(value=>{
         const failure=String(value);setError(failure)
@@ -106,7 +120,7 @@ export function useReceiptSpeech(data:AppData|undefined, update:Change, persist:
     if(!initialized.current){initialized.current=true;seenReceipts.current=new Set(receipts.map(item=>item.id));seenNotifications.current=new Set(notifications.map(item=>item.id));return}
     const additions:Announcement[]=[]
     for(const receipt of receipts)if(!seenReceipts.current.has(receipt.id)){seenReceipts.current.add(receipt.id);if(live.current&&eligibleSpeech(state,receipt))additions.push({id:receipt.id,priority:receipt.kind==='verified'?1:2,receipt})}
-    for(const item of notifications)if(!seenNotifications.current.has(item.id)){seenNotifications.current.add(item.id);if(live.current&&eligibleNotificationSpeech(state,item))additions.push({id:`notification:${item.id}`,priority:item.level==='error'?0:1,notification:item})}
+    for(const item of notifications)if(!seenNotifications.current.has(item.id)){seenNotifications.current.add(item.id);if(live.current&&eligibleNotificationSpeech(state,item,data.missions.find(m=>m.id===item.entityId)?.sessionId))additions.push({id:`notification:${item.id}`,priority:item.level==='error'?0:1,notification:item})}
     if(additions.length){
       const known=new Set(pending.current.map(item=>item.id));pending.current=[...pending.current,...additions.filter(item=>!known.has(item.id))].sort((a,b)=>a.priority-b.priority).slice(0,24)
       scheduleRef.current()

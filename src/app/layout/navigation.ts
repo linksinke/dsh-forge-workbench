@@ -7,12 +7,20 @@ import { isFixedNavigationPage, type AppData, type Page } from '../../model/inde
 
 export type NavigationDropSide = 'before' | 'after'
 
+/** 指针命中可排序区后，按图标中点选择插入位置；固定区不参与。 */
+export function navigationDropAt(items: { page: Page; left: number; right: number }[], source: Page, x: number): { page: Page; side: NavigationDropSide } | null {
+  const targets = items.filter(item => item.page !== source && !isFixedNavigationPage(item.page))
+  if (isFixedNavigationPage(source) || !Number.isFinite(x) || !targets.length) return null
+  const next = targets.find(item => x < (item.left + item.right) / 2)
+  return next ? { page: next.page, side: 'before' } : { page: targets[targets.length - 1].page, side: 'after' }
+}
+
 export function moveNavigationItem(order: Page[], source: Page, target: Page, side: NavigationDropSide): Page[] {
   if (source === target || isFixedNavigationPage(source) || isFixedNavigationPage(target) || !order.includes(source) || !order.includes(target)) return order
   const next = order.filter(page => page !== source)
   const targetIndex = next.indexOf(target)
   next.splice(targetIndex + (side === 'after' ? 1 : 0), 0, source)
-  return next
+  return next.every((page, index) => page === order[index]) ? order : next
 }
 
 export function workingNavigationPages(
@@ -48,6 +56,8 @@ export const primaryNav: NavItem[] = [
   { page: 'review', kind: 'primary' },
   { page: 'operations', kind: 'primary' },
   { page: 'documents', kind: 'primary' },
+  { page: 'blender', kind: 'primary' },
+  { page: 'drawing', kind: 'primary' },
   { page: 'learning', kind: 'primary' },
   { page: 'exploration', kind: 'primary' },
 ]

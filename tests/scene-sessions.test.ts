@@ -26,10 +26,12 @@ function fixture() {
   return { create, calls, ids, get state() { return state }, set state(next) { state = next }, set loseResponse(v: boolean) { loseResponse = v }, set differentId(v: boolean) { differentId = v }, set denyMembership(v: boolean) { denyMembership = v }, set saveFailure(v: boolean) { saveFailure = v } }
 }
 
-test('四个场景统一登记官方空间，以workspaceId建会话，核对canonical目录和成员', async () => {
+test('各入口统一登记程序空间，以workspaceId建会话，核对canonical目录和成员', async () => {
   const f = fixture()
   for (const scene of f.state.scenes) await f.create(scene.id)
   assert.equal(f.ids.size, 4)
+  assert.ok(f.calls.filter(c => c.method === 'workspace/create').every(c => c.args.request.path === 'D:\\测试 工作台\\程序工作区'))
+  assert.ok(f.state.sceneSessions?.every(b => b.scope === 'program'))
   const creates = f.calls.filter(c => c.method === 'session/create')
   assert.equal(creates.length, 4)
   for (const c of creates) { assert.equal(c.args.request.workspaceId, 'workspace'); assert.equal('cwd' in c.args.request, false) }
@@ -90,7 +92,7 @@ test('登记期间场景目录改变时停止，不创建到过期目录', async
     return { workspace: { workspaceId: 'w', path: 'D:\\测试', sessionIds: [] } } as T
   }
   const create = sceneSessionService(() => state, async change => { state = change(state) }, rpc, () => 'reserved')
-  await assert.rejects(create('daily'), /目录已改变/)
+  await assert.rejects(create('daily', state.scenes[0].directory), /目录已改变/)
   assert.deepEqual(calls, ['workspace/create'])
 })
 
@@ -107,4 +109,22 @@ test('Windows路径忽略大小写和尾斜线，POSIX仍区分大小写；损�
   assert.equal(sameDirectory('D:\\项目\\', 'd:/项目'), true)
   assert.equal(sameDirectory('/Work/A', '/work/a'), false)
   assert.throws(() => validateSceneSessions([{}]), /损坏/)
+})
+
+test('程序工作区自选目录生效且创建期间切换目录立即停止', async () => {
+  const f=fixture();f.state={...f.state,programWorkspace:{directory:'E:\\自选项目'}}
+  await f.create('daily')
+  assert.equal(f.calls[0].args.request.path,'E:\\自选项目')
+  let state=initialData('D:\\测试'), calls=0
+  const rpc:EngineRpc=async <T>():Promise<T>=>{calls++;state={...state,programWorkspace:{directory:'E:\\切换'}};return {workspace:{workspaceId:'w',path:'D:\\测试',sessionIds:[]}} as T}
+  const create=sceneSessionService(()=>state,async fn=>{state=fn(state)},rpc,()=> 'id')
+  await assert.rejects(create('daily'),/程序工作区目录已改变/)
+  assert.equal(calls,1);assert.equal(state.sceneSessions?.[0].status,'preparing')
+})
+
+test('程序空间不因场景目录变化失效，历史会话绑定不迁移', async()=>{
+  const f=fixture(),created=await f.create('daily'),before=f.state.sceneSessions![0]
+  f.state={...f.state,scenes:f.state.scenes.map(s=>({...s,directory:'F:\\以后场景'})),programWorkspace:{directory:'E:\\新工作区'}}
+  assert.match(bindingLabel(f.state,'daily',created.sessionId,'D:\\规范目录'),/程序工作区.*已核对/)
+  assert.deepEqual(f.state.sceneSessions![0],before)
 })

@@ -51,7 +51,7 @@ export function useWorkspace() {
           root: 'D:\\DSH-Forge\\DSH-Forge', dataDir: '浏览器本地预览', workspaceDir: '桌面工作目录', engineHome: '', version: '0.1.1',
           state: JSON.parse(localStorage.getItem('dsh-forge-preview-v1') || 'null'), revision: 0, engine: { status: 'preview' },
         }
-        const restored = hydrate(result.state, result.root)
+        const restored = { ...hydrate(result.state, result.root, result.layoutVersion ?? 1), layoutVersion: result.layoutVersion ?? 1 } as AppData
         if (!active) return
         if (native && JSON.stringify(restored) !== JSON.stringify(result.state)) {
           const saved = await call<{ revision: number }>('save_state', { state: restored, expectedRevision: result.revision })
@@ -135,7 +135,7 @@ export function useWorkspace() {
         return { root, revision: 0, state: JSON.parse(localStorage.getItem('dsh-forge-preview-v1') || 'null') }
       },
       apply: snapshot => {
-        const restored = hydrate(snapshot.state, snapshot.root)
+        const restored = { ...hydrate(snapshot.state, snapshot.root, currentData.current?.layoutVersion ?? 1), layoutVersion: currentData.current?.layoutVersion ?? 1 } as AppData
         revision.current = snapshot.revision
         currentData.current = restored
         setData(restored)

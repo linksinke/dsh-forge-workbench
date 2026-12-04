@@ -1,9 +1,15 @@
 import type { AppData } from '../../model/index.ts'
 import { addWatchAlias, nativeWatchConfig, parseWatchConfig, visibleWatchEvents, watchName, type WatchChannel, type WatchConfig, type WatchEvent } from '../operations/wechat-watch-model.ts'
 
-export interface CommandDefinition { id: string; version: 1; title: string; effect: string; capability: 'query' | 'local-config' | 'native-read'; fields: readonly string[]; required: readonly string[]; example: string; mutation?: boolean }
+export interface CommandDefinition { id: string; version: 1; title: string; effect: string; capability: 'query' | 'local-config' | 'native-read' | 'creative-job'; fields: readonly string[]; required: readonly string[]; example: string; mutation?: boolean }
 const define = (id: string, title: string, effect: string, fields: string[], required: string[], example: string, mutation = false): CommandDefinition => ({ id, version: 1, title, effect, capability: mutation ? 'local-config' : id === 'message.detect' ? 'native-read' : 'query', fields, required, example, mutation })
 export const commands: CommandDefinition[] = [
+  { ...define('design.status', '查看 Blender 配置', '查询可用配方和作业占用', [], [], '/design status'), capability: 'native-read' },
+  { ...define('design.configure', '设置 Blender 位置', '仅保存本机工具路径；不启动图形界面', ['blender'], ['blender'], '/design configure --blender "工具目录/blender.exe"'), capability: 'local-config' },
+  { ...define('design.submit', '生成三维初稿', '当前场景内独立生成源稿、透明预览和 GLB；尺寸单位为米，需另行审稿', ['shape', 'width', 'depth', 'height', 'bevel', 'color'], [], '/design submit --shape box --width 2 --height 1 --color "#36a9c9"'), capability: 'creative-job' },
+  { ...define('design.list', '查看建模作业', '查看持久进度与产物位置，每页50个；next可作为下一页起点', ['after'], [], '/design list'), capability: 'native-read' },
+  { ...define('design.job', '查询建模进度', '核对指定作业的执行、核验及产物', ['job'], ['job'], '/design job --job 请求标识'), capability: 'native-read' },
+  { ...define('design.cancel', '停止建模作业', '请求停止所属后台进程；不会关闭其他 Blender 工程', ['job'], ['job'], '/design cancel --job 请求标识'), capability: 'creative-job' },
   define('command.list', '查看可用指令', '仅查看注册表', [], [], '/command list'),
   define('command.history', '查看执行回执', '仅查看本地元数据，不保存消息正文', [], [], '/command history'),
   define('work.status', '查看任务进度', '仅查看工作台任务状态', [], [], '/work status'),
@@ -88,6 +94,7 @@ export interface CommandRuntime {
   persist(change: (data: AppData) => AppData): Promise<void>
   feeds: Record<WatchChannel, CommandFeed>
   native: boolean
+  creative?(commandId: string, args: Record<string, string>, requestId: string, sceneId: string): Promise<unknown>
 }
 export interface CommandResult { summary: string; data?: unknown; receipt?: CommandReceipt }
 const active = new Set<string>()
@@ -96,6 +103,11 @@ export async function executeCommand(input: CommandRequest, runtime: CommandRunt
   const definition = commands.find(c => c.id === request.commandId)!
   const data = runtime.current()
   if (!data) throw new Error('工作台未就绪')
+  if (definition.id.startsWith('design.')) {
+    if (!runtime.native || !runtime.creative) throw new Error('建模操作需要已接入的桌面程序')
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(requestId)) throw new Error('请求标识无效')
+    return { summary: definition.id === 'design.submit' ? '已提交建模请求；请按返回的作业标识查询实际进度' : '建模操作结果', data: await runtime.creative(definition.id, request.args, requestId, data.sceneId) }
+  }
   const selected = request.args.channel ? [request.args.channel as WatchChannel] : ['wechat', 'qq'] as const
   const channel = request.args.channel as WatchChannel
   const feed = runtime.feeds[channel]

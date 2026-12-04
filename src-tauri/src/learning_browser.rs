@@ -117,7 +117,7 @@ pub async fn learning_browser_sync(
                             .map_err(|_| "B 站地址无效")?,
                     ),
                 )
-                .data_directory(workbench.paths.data_dir.join("webview/bilibili"))
+                .data_directory(workbench.paths.component("webview").join("bilibili"))
                 .initialization_script(include_str!("viewport_bridge.js"))
                 .on_navigation(move |url| {
                     let valid = allowed(url);
@@ -192,6 +192,7 @@ pub async fn learning_browser_sync(
     })
     .map_err(|e| e.to_string())?;
     view.show().map_err(|e| e.to_string())?;
+    crate::native_host::parent_position_changed(&view)?;
     state.owner = Some(request.owner);
     Ok(json!({"visible": true}))
 }

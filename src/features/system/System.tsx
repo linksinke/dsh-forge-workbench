@@ -8,11 +8,15 @@ import { EngineExtensions } from './EngineExtensions'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
 import { centerOf, type VoiceScope, type VoiceSettings } from '@/features/mission/agent-center'
 import type { ReceiptSpeechControl } from '@/features/mission/useReceiptSpeech'
+import { ProgramWorkspacePanel } from './ProgramWorkspacePanel'
+import { WorkReportSettings } from '../reports/WorkReportSettings'
+import { programDirectory } from '../mission/program-workspace'
 
 interface Props { data: AppData; update: (fn: (s: AppData) => AppData) => void; report: (s: string) => void }
-export type SettingsSection = 'general' | 'voice' | 'themes' | 'plugins' | 'logs' | 'development'
+export type SettingsSection = 'general' | 'reports' | 'voice' | 'themes' | 'plugins' | 'logs' | 'development'
 const settingsSections = [
   { id: 'general', title: '常规设置', description: '运行、目录与关闭行为', icon: SlidersHorizontal },
+  { id: 'reports', title: '报告与上报', description: '工作总结与对话报告机制', icon: Archive },
   { id: 'voice', title: '语音播报', description: '触发范围、声音与防打扰', icon: Volume2 },
   { id: 'themes', title: '外观主题', description: '工作台配色与界面风格', icon: Palette },
   { id: 'plugins', title: '引擎与扩展', description: '插件、MCP 与 Skills', icon: PlugZap },
@@ -161,7 +165,11 @@ export function SettingsPage({
   section: tab,
   onSectionChange: setTab,
   speech,
+  persist,
+  reportError,
 }: Props & {
+  persist: (fn: (data: AppData) => AppData) => Promise<void>
+  reportError?: string
   boot: Bootstrap
   engine: EngineStatus
   setEngine: (status: EngineStatus) => void
@@ -217,7 +225,7 @@ export function SettingsPage({
   const paths = [
     { title: '程序根目录', value: boot.root },
     { title: '程序数据', value: boot.dataDir },
-    { title: 'AI 默认工作目录', value: boot.workspaceDir },
+    { title: 'AI 默认工作目录', value: programDirectory(data) },
     { title: '引擎数据', value: boot.engineHome },
   ]
 
@@ -267,6 +275,7 @@ export function SettingsPage({
         </header>
         <div className="settings-workspace-body">
         {tab === 'general' ? <>
+      <ProgramWorkspacePanel data={data} persist={persist} engine={engine} report={report}/>
       <section className="settings-card">
         <header className="settings-card-head">
           <Terminal size={20} />
@@ -353,7 +362,7 @@ export function SettingsPage({
               <Button onClick={saveSceneDirectory}>保存目录</Button>
             </div>
           </Field>
-          <p className="muted">已创建的引擎会话继续使用其原目录，新会话使用此处设置。</p>
+          <p className="muted">此处保留场景分类目录设置；新会话统一使用程序工作区。已有会话与资料目录保持原绑定。</p>
         </div>
       </section>
 
@@ -458,7 +467,7 @@ export function SettingsPage({
           )}
         </div>
       </section>
-        </> : tab === 'voice' ? <VoiceSettingsPanel data={data} update={update} report={report} speech={speech}/> : tab === 'logs' ? <LogManagementPanel report={report}/> : <SettingsExtensions data={data} update={update} report={report} engine={engine} tab={tab} />}
+        </> : tab === 'reports' ? <WorkReportSettings data={data} update={update} persist={persist} report={report} schedulerError={reportError}/> : tab === 'voice' ? <VoiceSettingsPanel data={data} update={update} report={report} speech={speech}/> : tab === 'logs' ? <LogManagementPanel report={report}/> : <SettingsExtensions data={data} update={update} report={report} engine={engine} tab={tab} />}
         </div>
       </section>
     </div>

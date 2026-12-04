@@ -12,6 +12,7 @@ import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { readNotification } from '@/features/notifications/work-notifications'
 import { DocumentsPage } from '@/features/documents/Documents'
+import { CreativeWorkspace } from '@/features/creative/CreativeWorkspace'
 import { KnowledgePage } from '@/features/documents/Knowledge'
 import { DocumentLibraryProvider } from '@/features/documents/DocumentLibrary'
 import { DocumentFileExplorer } from '@/features/documents/DocumentFileExplorer'
@@ -27,6 +28,9 @@ import { useAgentCollector } from '@/features/mission/useAgentCollector'
 import { useWorkTracking, WorkTrackingContext } from '@/features/mission/WorkTracking'
 import { useLedgerCollector } from '@/features/mission/useLedgerCollector'
 import { useReceiptSpeech } from '@/features/mission/useReceiptSpeech'
+import { useWorkReports } from '@/features/reports/useWorkReports'
+import { useFactoryPresets } from '@/features/engine-presets/useFactoryPresets'
+import { useProgramWorkspace } from '@/features/mission/useProgramWorkspace'
 import { OperationsPage } from '@/features/operations/Operations'
 import { WechatWatchProvider } from '@/features/operations/WechatWatch'
 import { MessageCenterCollector } from '@/features/operations/MessageCenterCollector'
@@ -71,7 +75,12 @@ export default function App() {
   useAgentCollector(data, control.sessions, engine, update)
   useLedgerCollector(data, control.sessions, openedSession, engine, update)
   const receiptSpeech = useReceiptSpeech(data, update, workspace.persist)
+  const factError = useWorkReports(data)
+  const presetError = useFactoryPresets(data, engine, workspace.persist)
+  const workReportError = [presetError, factError].filter(Boolean).join('；')
+  const programWorkspaceError = useProgramWorkspace(data, engine, workspace.persist)
   const [notice, setNotice] = useState('')
+  useEffect(() => { if (programWorkspaceError) setNotice(programWorkspaceError) }, [programWorkspaceError])
   const refreshingView = useRef(false)
 
   // 桌面端进入工作台后自动连接官方引擎，客户无需先去设置里手动启动。
@@ -331,7 +340,6 @@ export default function App() {
         }
         theme={data.theme}
         onRefreshView={() => { void refreshCurrentView() }}
-        onOpenPalette={() => { setPalette(true); setNotificationsOpen(false); setStatusPanel(null) }}
         onNavigate={navigate}
         onToggleTheme={() =>
           update((state) => ({
@@ -341,7 +349,7 @@ export default function App() {
         }
       />
 
-      <main className={`main-area ${aiSite ? 'ai-sites-main' : `${controlShell ? 'control-main' : ''} ${page === 'documents' ? 'documents-main' : ''} ${page === 'knowledge' ? 'knowledge-main' : ''} ${page === 'learning' ? 'learning-main' : ''} ${page === 'chat' ? 'conversation-main' : ''} ${page === 'operations' ? 'operations-main' : ''} ${page === 'tasks' || page === 'review' ? 'planning-main' : ''}`}`} key={aiSite ? 'ai-sites' : page}>
+      <main className={`main-area ${aiSite ? 'ai-sites-main' : `${controlShell ? 'control-main' : ''} ${page === 'documents' ? 'documents-main' : ''} ${page === 'knowledge' ? 'knowledge-main' : ''} ${page === 'learning' ? 'learning-main' : ''} ${page === 'chat' ? 'conversation-main' : ''} ${page === 'operations' ? 'operations-main' : ''} ${page === 'tasks' || page === 'review' ? 'planning-main' : ''} ${page === 'blender' || page === 'drawing' ? 'creative-main-area' : ''}`}`} key={aiSite ? 'ai-sites' : page}>
         {closeLifecycle.closeError && <div className="error-banner" role="alert">{closeLifecycle.closeError}</div>}
         {error && (
           <div className="error-banner">
@@ -418,10 +426,11 @@ export default function App() {
             workspaceDir={boot.workspaceDir}
           />
         )}
+        {(page === 'blender' || page === 'drawing') && <CreativeWorkspace data={data} kind={page} engine={engine} onOpen={navigate} report={setNotice} />}
         {page === 'knowledge' && <KnowledgePage {...common} go={navigate} />}
         {page === 'operations' && <OperationsPage {...common} initialSelected={openedEntity} analysisAvailable={native && engine.status === 'running' && engine.connected !== false && !control.busy} onAnalyze={async prompt => { await control.launch(prompt, 'creation'); setNotice('分析任务已提交，请在任务中心或DSH引擎查看结果') }} />}
         {page === 'tasks' && <TasksPage {...common} initialSelected={openedEntity} />}
-        {page === 'review' && <ReviewPage {...common} />}
+        {page === 'review' && <ReviewPage {...common} engine={engine} sessionId={openedSession} onSessionChange={setOpenedSession} />}
         {page === 'chat' && (
           <WorkConversation
             data={data}
@@ -441,6 +450,8 @@ export default function App() {
             {...common}
             boot={boot}
             speech={receiptSpeech}
+            persist={workspace.persist}
+            reportError={workReportError}
             section={settingsSection}
             onSectionChange={setSettingsSection}
             engine={engine}
@@ -534,7 +545,7 @@ export default function App() {
                     title: sceneTitle.trim(),
                     description: '自定义工作场景',
                     directory:
-                      sceneDirectory.trim() || `${boot.root}\\场景工作区\\${id}`,
+                      sceneDirectory.trim() || `${boot.sceneWorkspacesDir || `${boot.root}\\场景工作区`}\\${id}`,
                     color: '#4f8cff',
                   },
                 ],

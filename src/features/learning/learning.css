@@ -18,7 +18,11 @@
 .learning-site-state,.learning-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:12px;color:var(--muted);padding:22px;height:100%;font-size:12px}
 .learning-site-state{position:absolute;inset:0}.learning-site-state strong,.learning-empty strong{color:var(--text);font-size:14px;font-weight:500}
 .learning-site-state p,.learning-empty p{max-width:320px;line-height:1.8;margin:0}
-.learning-side{display:grid;grid-template-rows:minmax(190px,37%) minmax(0,1fr);gap:7px}
+.learning-side{position:relative;display:grid;grid-template-rows:minmax(190px,37%) minmax(0,1fr);gap:7px}
+.learning-conversation-actions{display:flex;align-items:center;gap:6px}
+.learning-conversation-title{display:flex;align-items:center;gap:8px;min-width:0}
+.learning-side[data-conversation-expanded]>.learning-records{visibility:hidden}
+.learning-side[data-conversation-expanded]>.learning-conversation{position:absolute;inset:0;z-index:3;background:var(--panel)}
 .learning-records,.learning-conversation{display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:9px}
 .learning-panel-heading{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;border-bottom:1px solid var(--line);height:43px;flex-shrink:0}
 .learning-panel-heading strong{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:500}.learning-panel-heading small{font-size:10px;color:var(--muted)}

@@ -9,6 +9,10 @@
 import { validateAgentCenter, withMissionIdentities } from '../features/mission/agent-center.ts'
 import { validateExplorations } from '../features/exploration/exploration.ts'
 import { validateSceneSessions } from '../features/mission/scene-sessions.ts'
+import { validateSessionRounds } from '../features/mission/session-rounds.ts'
+import { validateProgramWorkspace } from '../features/mission/program-workspace.ts'
+import { validateWorkReports } from '../features/reports/work-reports.ts'
+import { validateFactoryLedger } from '../features/engine-presets/factory-presets.ts'
 import { validateWorkLedger } from '../features/mission/work-ledger.ts'
 import { validateCommandJournal } from '../features/commands/commands.ts'
 import { emptyMessageCenter, validateMessageCenter } from '../features/operations/message-center.ts'
@@ -21,6 +25,8 @@ export type Page =
   | 'learning'
   | 'exploration'
   | 'documents'
+  | 'blender'
+  | 'drawing'
   | 'knowledge'
   | 'tasks'
   | 'review'
@@ -31,7 +37,7 @@ export const isFixedNavigationPage = (page: Page) => fixedNavigationOrder.includ
 
 export const defaultNavigationOrder: Page[] = [
   ...fixedNavigationOrder, 'neural', 'review', 'operations',
-  'documents', 'learning', 'knowledge', 'tasks', 'exploration',
+  'documents', 'blender', 'drawing', 'learning', 'knowledge', 'tasks', 'exploration',
 ]
 
 /** 固定入口始终在前；保留其余入口的自定义顺序，补齐旧快照缺项。 */
@@ -169,6 +175,7 @@ export type CloseBehavior = 'ask' | 'tray' | 'quit'
 
 /** 工作通知与业务快照同存便携数据库，读取历史不重新生成通知。 */
 export interface WorkNotification {
+  sessionId?: string
   id: string
   kind: 'mission' | 'task'
   entityId: string
@@ -288,8 +295,12 @@ export const emptyOperations = (): OperationsData => ({
 
 /** 本地持久化的工作台快照（SQLite 状态的前端投影）。 */
 export interface AppData {
+  factoryPresets?: import('../features/engine-presets/factory-presets.ts').FactoryLedger
+  programWorkspace?: import('../features/mission/program-workspace.ts').ProgramWorkspace
+  workReports?: import('../features/reports/work-reports.ts').WorkReports
   schema: 1
   portableRoot: string
+  layoutVersion?: 1 | 2
   theme: Theme
   /** 点击窗口关闭后的默认动作；ask 表示每次询问。 */
   closeBehavior: CloseBehavior
@@ -309,6 +320,7 @@ export interface AppData {
   notifications: WorkNotification[]
   agentCenter?: import('../features/mission/agent-center.ts').AgentCenterState
   sceneSessions?: import('../features/mission/scene-sessions.ts').SceneSessionBinding[]
+  sessionRounds?: import('../features/mission/session-rounds.ts').SessionRound[]
   workLedger?: import('../features/mission/work-ledger.ts').WorkLedger
   commandJournal?: import('../features/commands/commands.ts').CommandReceipt[]
   operations: OperationsData
@@ -364,6 +376,9 @@ export interface Bootstrap {
   root: string
   dataDir: string
   workspaceDir: string
+  defaultWorkspaceDir?: string
+  sceneWorkspacesDir?: string
+  layoutVersion?: 1 | 2
   engineHome: string
   version: string
   state: unknown
@@ -382,10 +397,11 @@ export const sceneTemplates = [
 ]
 
 /** 空工作区默认数据；场景目录挂在便携根下的「场景工作区」。 */
-export function initialData(root: string): AppData {
+export function initialData(root: string, layoutVersion: 1 | 2 = 1): AppData {
   return {
     schema: 1,
     portableRoot: root,
+    layoutVersion,
     theme: 'dark',
     closeBehavior: 'ask',
     navigationVersion: 2,
@@ -393,7 +409,7 @@ export function initialData(root: string): AppData {
     sceneId: 'daily',
     scenes: sceneTemplates.map((scene) => ({
       ...scene,
-      directory: `${root}\\场景工作区\\${scene.id}`,
+      directory: `${root}\\${layoutVersion === 2 ? 'workspaces\\scenes' : '场景工作区'}\\${scene.id}`,
     })),
     documents: [],
     learning: [],
@@ -411,14 +427,15 @@ export function initialData(root: string): AppData {
  * 将磁盘/SQLite 读出的未知值校验并迁移为当前 AppData。
  * 失败时抛出可读错误，调用方应保留原数据并提示从备份恢复。
  */
-export function hydrate(value: unknown, root: string): AppData {
-  if (value === null || value === undefined) return initialData(root)
+export function hydrate(value: unknown, root: string, layoutVersion?: 1 | 2): AppData {
+  if (value === null || value === undefined) return initialData(root, layoutVersion)
   if (typeof value !== 'object' || Array.isArray(value)) {
     throw new Error('工作台数据格式无法识别。原数据已保留，请从数据目录备份恢复。')
   }
-  if (Object.keys(value).length === 0) return initialData(root)
+  if (Object.keys(value).length === 0) return initialData(root, layoutVersion)
 
   const data = { ...value } as Partial<AppData>
+  if (data.layoutVersion !== undefined && data.layoutVersion !== 1 && data.layoutVersion !== 2) throw new Error('目录布局版本无法识别，原数据已保留')
   if (data.missions === undefined) data.missions = []
   if (data.notifications === undefined) data.notifications = []
   if (data.operations === undefined) data.operations = emptyOperations()
@@ -462,6 +479,10 @@ export function hydrate(value: unknown, root: string): AppData {
   const notifications = data.notifications as WorkNotification[]
   data.agentCenter = validateAgentCenter(data.agentCenter)
   data.sceneSessions = validateSceneSessions(data.sceneSessions)
+  data.sessionRounds = validateSessionRounds(data.sessionRounds)
+  data.programWorkspace = validateProgramWorkspace(data.programWorkspace)
+  data.workReports = validateWorkReports(data.workReports)
+  data.factoryPresets = validateFactoryLedger(data.factoryPresets)
   data.workLedger = validateWorkLedger(data.workLedger)
   data.commandJournal = validateCommandJournal(data.commandJournal)
   data.explorations = validateExplorations(data.explorations)
@@ -568,7 +589,7 @@ export function hydrate(value: unknown, root: string): AppData {
           )),
     ) &&
     rows(notifications, ['id', 'kind', 'entityId', 'sceneId', 'event', 'title', 'detail', 'level', 'createdAt']) &&
-    notifications.every(item => ['mission', 'task'].includes(item.kind) && ['info', 'success', 'warning', 'error'].includes(item.level) && typeof item.read === 'boolean') &&
+    notifications.every(item => ['mission', 'task'].includes(item.kind) && ['info', 'success', 'warning', 'error'].includes(item.level) && typeof item.read === 'boolean' && (item.sessionId === undefined || typeof item.sessionId === 'string')) &&
     rows(operations.customers, ['id', 'name', 'source', 'stage', 'tier', 'note', 'createdAt', 'updatedAt']) &&
     operations.customers.every(customer => ['lead', 'contacted', 'confirming', 'active', 'repeat', 'paused', 'lost'].includes(customer.stage) && ['normal', 'important', 'watch'].includes(customer.tier)) &&
     rows(operations.deliveries, ['id', 'customerId', 'title', 'kind', 'month', 'status', 'dueAt', 'acceptance', 'quadrant', 'priorityReason', 'owner', 'priorityUpdatedAt', 'createdAt', 'updatedAt']) &&
@@ -604,6 +625,8 @@ export function hydrate(value: unknown, root: string): AppData {
     ...initialData(root),
     ...data,
     portableRoot: root,
+    programWorkspace: data.programWorkspace ? { ...data.programWorkspace, directory: rebase(data.programWorkspace.directory), workspaceId: oldRoot === root ? data.programWorkspace.workspaceId : undefined, canonicalDirectory: oldRoot === root ? data.programWorkspace.canonicalDirectory : undefined } : undefined,
+    workReports: data.workReports ? { ...data.workReports, records: data.workReports.records.map(record => ({ ...record, directory: rebase(record.directory) })) } : undefined,
     notifications: notifications.slice(0, 200),
     closeBehavior:
       data.closeBehavior === 'tray' || data.closeBehavior === 'quit' || data.closeBehavior === 'ask'
@@ -700,6 +723,8 @@ export const pageLabels: Record<Page, string> = {
   learning: 'B站助理',
   exploration: '前沿探索',
   documents: '文档工坊',
+  blender: 'Blender工作台',
+  drawing: '绘图工作台',
   knowledge: '知识空间',
   tasks: '任务中心',
   review: '复盘与进化',

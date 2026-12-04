@@ -64,8 +64,8 @@ pub fn configure_child(
     paths: &crate::portable::PortablePaths,
 ) {
     let mut executable_paths = vec![
-        paths.root.join("bundled-runtime/vc-runtime"),
-        paths.root.join("bundled-runtime/node"),
+        paths.component("vc-runtime"),
+        paths.component("node"),
     ];
     if let Some(current) = std::env::var_os("PATH") {
         executable_paths.extend(std::env::split_paths(&current));
@@ -80,9 +80,9 @@ pub fn configure_child(
         .env("TMPDIR", &temporary);
     command.env(
         "NODE_COMPILE_CACHE",
-        paths.data_dir.join("tmp/node-compile-cache"),
+        paths.component("node-cache"),
     );
-    let portable_home = paths.data_dir.join("home");
+    let portable_home = paths.component("home");
     command
         .env("HOME", &portable_home)
         .env("USERPROFILE", &portable_home)
@@ -91,7 +91,8 @@ pub fn configure_child(
         .env("XDG_CACHE_HOME", portable_home.join(".cache"))
         .env("XDG_CONFIG_HOME", portable_home.join(".config"))
         .env("XDG_DATA_HOME", portable_home.join(".local/share"))
-        .env("npm_config_cache", paths.data_dir.join("tmp/npm-cache"));
+        .env("npm_config_cache", paths.component("npm-cache"))
+        .env("pnpm_config_store_dir", paths.component("npm-cache").join("pnpm-store"));
     command.kill_on_drop(true);
     #[cfg(windows)]
     command.creation_flags(0x08000000);

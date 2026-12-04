@@ -100,10 +100,12 @@ test('旧语音配置平滑迁移，重要通知与完成任务按范围筛选�
  assert.equal(eligibleNotificationSpeech(migrated,item('input','warning')),false)
 })
 
-test('完成范围播报独立会话回复，但任务主控仍等待产物核验',()=>{
+test('普通会话默认不上报，授权上报后播报回复，任务主控仍等待产物核验',()=>{
  const data=fixture(),state=centerOf(data);state.voice={...state.voice,enabled:true,scope:'completed'}
  const ended={id:'chat-ended',sessionId:'chat',kind:'ended',summary:'本轮结束',createdAt:time,source:'engine' as const}
  state.agents.push({sessionId:'chat',name:'DSH-CHAT·听澜01',role:'conversation',ordinal:1,status:'ended'})
+ assert.equal(eligibleSpeech(state,ended),false)
+ state.reporting=[{sessionId:'chat',scope:'results',voice:true,since:'2026-12-02T01:00:00Z'}]
  assert.equal(eligibleSpeech(state,ended),true)
  assert.equal(eligibleSpeech(state,{...ended,id:'main-ended',sessionId:'main-a'}),false)
 })

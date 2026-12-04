@@ -2,7 +2,8 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { cacheRoot, nodeExecutable, releaseRoot } from './build-layout.mjs';
 
-const engine = join(releaseRoot, 'bundled-runtime', 'engine');
+const { layout } = await import('../integrations/portable-layout.mjs');
+const engine = layout(releaseRoot).path('engine');
 const workspace = join(cacheRoot, 'engine-test');
 const node = nodeExecutable;
 const require = createRequire(join(engine, 'package.json'));

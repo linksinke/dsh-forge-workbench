@@ -3,7 +3,8 @@ import assert from 'node:assert/strict'
 import { addWatchAlias, applyWatchSnapshot, defaultWatchConfig, emptyWatchMemory, isWatchIsolated, nativeWatchConfig, parseWatchConfig, watchRule, type WatchConfig, type WatchRow, type WatchSnapshot } from '../src/features/operations/wechat-watch-model.ts'
 import { messageAddressKey, resolveMessageName } from '../src/features/operations/message-addresses.ts'
 const config = (): WatchConfig => ({ ...defaultWatchConfig(), enabled: true, rules: [{ name: '合成客户', kind: 'contact', mentionsOnly: false }] })
-test('aliases survive reload and match uniquely; collisions never merge', () => {
+
+test('别名重载后保留并唯一匹配，名称冲突不合并身份', () => {
   let c = addWatchAlias(config(), '合成客户', '新备注', 'local1')
   c = parseWatchConfig(JSON.parse(JSON.stringify(c)))
   assert.equal(watchRule(c, { name: '新备注', kind: 'contact' })?.identityId, 'local1')
@@ -13,13 +14,15 @@ test('aliases survive reload and match uniquely; collisions never merge', () => 
   assert.equal(watchRule(c, { name: '新备注', kind: 'contact' }), undefined)
   assert.ok(!nativeWatchConfig(c).rules.some(r => r.name === '新备注'))
 })
-test('isolation propagates across aliases and conflicting components before native read', () => {
+
+test('原生读取前，隔离沿别名与相互冲突的身份关联传播', () => {
   const c = config(); c.rules[0].aliases = ['备注', '昵称']; c.rules.push({ name: '其他', aliases: ['昵称'], kind: 'contact', mentionsOnly: false }); c.isolated.push({ name: '备注', reason: 'family' })
   for (const name of ['合成客户', '备注', '昵称', '其他']) assert.equal(isWatchIsolated(c, name), true)
   assert.equal(nativeWatchConfig(c).rules.length, 0)
   assert.equal(nativeWatchConfig(c).isolated.length, 4)
 })
-test('simultaneous alias rows are ambiguous; alias changes preserve canonical baseline', () => {
+
+test('多个别名行同时出现判为歧义，别名变化保留规范名称基线', () => {
   const c = addWatchAlias(config(), '合成客户', '新备注', 'local1')
   const row: WatchRow = { name: '合成客户', preview: 'old', kind: 'contact', unread: null, unreadCount: null, mentionedMe: null }
   const snap: WatchSnapshot = { channel: 'qq', state: 'ready', reason: '', sourceSession: 'same', sampledAt: 't1', partial: false, items: [row] }
@@ -29,12 +32,14 @@ test('simultaneous alias rows are ambiguous; alias changes preserve canonical ba
   const ambiguous = applyWatchSnapshot(c, baseline, { ...snap, items: [{ ...row, preview: 'new', unread: true }, { ...row, name: '新备注', preview: 'new', unread: true }] }, 'qq')
   assert.equal(ambiguous.events.length, 0)
 })
-test('groups enforce mention filter; invalid mutations cannot reset configuration', () => {
+
+test('群聊强制仅关注提及，非法修改不能重置配置', () => {
   const c = config(); c.rules[0].kind = 'group'
   assert.equal(parseWatchConfig(c, true).rules[0].mentionsOnly, true)
   assert.throws(() => parseWatchConfig({ ...c, rules: Array(101).fill(c.rules[0]) }, true), /格式无效/)
 })
-test('platform identity distinguishes accounts, channels and conversation kinds', () => {
+
+test('平台身份区分账号、渠道与会话类型', () => {
   const address = { channel: 'qq' as const, accountId: 'accountA', kind: 'contact' as const, platformId: '42', nickname: '同名' }
   const addresses = [address, { ...address, accountId: 'accountB' }, { ...address, kind: 'group' as const }, { ...address, channel: 'wechat' as const }]
   assert.equal(new Set(addresses.map(messageAddressKey)).size, 4)

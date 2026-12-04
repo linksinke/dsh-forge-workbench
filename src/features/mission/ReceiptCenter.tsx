@@ -5,12 +5,13 @@ import { native } from '@/lib/native'
 import { centerOf, namedSession, receiptLabels } from './agent-center'
 import type { ReceiptSpeechControl } from './useReceiptSpeech'
 import './receipts.css'
+import { reportsToConsole } from './report-routing'
 
 export function ReceiptCenter({data,engine,onSession,update,speech,live}:{data:AppData;engine:EngineStatus;onSession:(id:string)=>void;update?:(fn:(s:AppData)=>AppData)=>void;speech?:ReceiptSpeechControl;live?:boolean}) {
   const state=centerOf(data)
-  const [task,setTask]=useState(''),[settings,setSettings]=useState(false)
+  const [task,setTask]=useState(''),[settings,setSettings]=useState(false),[consoleOnly,setConsoleOnly]=useState(true)
   const agents=state.agents.filter(a=>!task||a.missionId===task)
-  const receipts=state.receipts.filter(r=>!task||r.missionId===task)
+  const receipts=state.receipts.filter(r=>(!task||r.missionId===task)&&(!consoleOnly||reportsToConsole(state,r)))
   const connected=live ?? (engine.status==='running'&&engine.connected!==false)
   const change=(fn:(c:typeof state)=>typeof state)=>update?.(s=>({...s,agentCenter:fn(centerOf(s))}))
   return <section className="receipt-center" aria-label="任务回执中心">
@@ -25,7 +26,7 @@ export function ReceiptCenter({data,engine,onSession,update,speech,live}:{data:A
         {task&&<label><input type="checkbox" checked={!state.voice.mutedTasks.includes(task)} onChange={e=>change(c=>({...c,voice:{...c.voice,mutedTasks:e.target.checked?c.voice.mutedTasks.filter(id=>id!==task):[...new Set([...c.voice.mutedTasks,task])]}}))}/>播报当前任务</label>}
       </>}{speech?.error&&<p role="status">{speech.error}</p>}
     </div>}
-    <div className="receipt-summary">已发现 {agents.filter(a=>a.role==='branch').length} 个分支 · {connected?agents.filter(a=>a.status==='running').length:'—'} 运行 · {agents.filter(a=>a.status==='ended').length} 执行结束{!connected&&' · 引擎未连接'}</div>
+    <div className="receipt-summary"><button aria-pressed={consoleOnly} onClick={()=>setConsoleOnly(value=>!value)}>{consoleOnly?'命令台收件 · 切换全部回执':'全部回执 · 切换命令台收件'}</button> · {receipts.length} 条 · 已发现 {agents.filter(a=>a.role==='branch').length} 个分支 · {connected?agents.filter(a=>a.status==='running').length:'—'} 运行{!connected&&' · 引擎未连接'}</div>
     <div className="receipt-scroll">
       <details className="receipt-roster"><summary>节点名册（{agents.length}） · 点击定位对话</summary><div className="receipt-agents">{agents.slice(0,100).map(agent=><button key={agent.sessionId} className={connected&&agent.status==='running'?'working':''} onClick={()=>onSession(agent.sessionId)} title={`${agent.name}\n${agent.error||agent.sessionId}`}><i/><span><strong>{agent.name}</strong><small>{agent.role==='main'?'任务主控':agent.role==='branch'?`并行节点 ${String(agent.ordinal).padStart(2,'0')}`:'独立会话'} · {!connected?'待同步':agent.error?'读取异常':({unknown:'待同步',idle:'空闲',running:'执行中',waiting:'待处理',ended:'执行结束',failed:'异常',cancelled:'已停止'})[agent.status]}{agent.historyGap?' · 历史未完整覆盖':''}</small></span><MessageSquare size={13}/></button>)}</div></details>
       {receipts.slice(0,100).map(receipt=><article key={receipt.id} className={`receipt-item ${receipt.kind}`}><header><button onClick={()=>onSession(receipt.sessionId)} title="定位此节点对话">{namedSession(data,receipt.sessionId)}</button><em>{receiptLabels[receipt.kind]||receipt.kind}</em></header><p>{receipt.summary}</p><footer><time>{new Date(receipt.createdAt).toLocaleTimeString('zh-CN',{hour12:false})}</time><span>{receipt.source==='engine'?`官方事件 #${receipt.seq}`:'任务状态'}{receipt.replayed?' · 历史恢复':''}</span>{state.deliveries.find(d=>d.receiptId===receipt.id)&&<span title={state.deliveries.find(d=>d.receiptId===receipt.id)?.error}>语音 {({reserved:'待确认',spoken:'已播报',failed:'失败'})[state.deliveries.find(d=>d.receiptId===receipt.id)!.status]}</span>}</footer></article>)}

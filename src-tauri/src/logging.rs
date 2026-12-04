@@ -172,7 +172,7 @@ impl LogService {
     pub fn new(paths: &PortablePaths) -> Self {
         Self::from_paths(
             paths.data_dir.join("logs"),
-            paths.data_dir.join("app/logging-policy.json"),
+            paths.component("config").join("logging-policy.json"),
         )
     }
 
@@ -662,7 +662,7 @@ fn event_spec(event: &str) -> Option<EventSpec> {
         "workbench.engine.start.completed" | "workbench.engine.start.failed" => EventSpec {
             channel: LogChannel::Runtime,
             level: "INFO",
-            attrs: &["startup_mode", "error_type"],
+            attrs: &["startup_mode", "error_type", "startup_stage", "address_ready_ms", "auth_ready_ms"],
         },
         "workbench.engine.stop.completed" => EventSpec {
             channel: LogChannel::Runtime,
@@ -686,6 +686,8 @@ fn event_spec(event: &str) -> Option<EventSpec> {
                 "recognizer_kind",
                 "language",
                 "text_length_bucket",
+                "recognition_stage",
+                "recognition_code",
                 "error_type",
             ],
         },

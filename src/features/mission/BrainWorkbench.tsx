@@ -1,8 +1,9 @@
 import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { ChevronDown, ChevronUp, PanelLeft, PanelRight } from 'lucide-react'
+import { ChevronDown, ChevronUp, PanelRight } from 'lucide-react'
 import type { AppData, EngineStatus, Page, Scene } from '@/model'
 import type { SessionSnapshot } from '@/lib/statusbar-model'
 import { ChatPage } from '@/features/chat/Chat'
+import { ConversationExpandButton } from '@/components/ConversationExpandButton'
 import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
 import type { EngineSession } from './orchestrator'
 import { NeuralSpace } from './NeuralSpace'
@@ -18,6 +19,7 @@ import { PaneDivider } from './PaneDivider'
 import { paneExtent } from './brain-layout'
 import { useBrainLayout, usePaneSize } from './useBrainLayout'
 import './brain-workbench.css'
+import { programDirectory } from './program-workspace'
 
 interface Props {
   receiptSpeech?: ReceiptSpeechControl
@@ -43,6 +45,7 @@ export function BrainWorkbench({ data, scene, engine, sessions, sessionSnapshot,
   const [resizing, setResizing] = useState(false)
   const parentBlocked = useContext(EngineUiBlockedContext)
   const workspace = useRef<HTMLDivElement>(null)
+  const graph = useRef<HTMLDivElement>(null)
   const creatingRoot=useRef(false)
   const createdRoot=useRef<{sceneId:string;directory:string;sessionId:string}|undefined>(undefined)
   const currentScene=useRef(scene.id);currentScene.current=scene.id
@@ -58,12 +61,12 @@ export function BrainWorkbench({ data, scene, engine, sessions, sessionSnapshot,
   const selectNode = (kind: string, id: string) => {
     if (kind === 'workspace') {
       const main = data.missions.find(m=>m.status==='running'&&m.sceneId===scene.id) || data.missions.find(m=>m.sceneId===scene.id)
-      const target = main?.sessionId || defaultBrainSession(sessions.filter(s=>!s.parentSessionId),scene.directory) || (createdRoot.current?.sceneId===scene.id&&createdRoot.current.directory===scene.directory?createdRoot.current.sessionId:'')
+      const target = main?.sessionId || defaultBrainSession(sessions.filter(s=>!s.parentSessionId),programDirectory(data)) || (createdRoot.current?.sceneId===scene.id&&createdRoot.current.directory===programDirectory(data)?createdRoot.current.sessionId:'')
       if(target){selectSession(target);setLayout({quickChatOpen:true})}
       else if(native&&engine.status==='running') {
         if(creatingRoot.current)return
         creatingRoot.current=true
-        void tracking.createSession(scene.id).then(result=>{createdRoot.current={sceneId:scene.id,directory:scene.directory,sessionId:result.sessionId};if(currentScene.current===scene.id){selectSession(result.sessionId);setLayout({quickChatOpen:true})}}).catch(value=>report(String(value))).finally(()=>{creatingRoot.current=false})
+        void tracking.createSession(scene.id).then(result=>{createdRoot.current={sceneId:scene.id,directory:programDirectory(data),sessionId:result.sessionId};if(currentScene.current===scene.id){selectSession(result.sessionId);setLayout({quickChatOpen:true})}}).catch(value=>report(String(value))).finally(()=>{creatingRoot.current=false})
       }
       else report('连接桌面引擎后，可以从主节点创建当前场景对话')
     }
@@ -85,15 +88,18 @@ export function BrainWorkbench({ data, scene, engine, sessions, sessionSnapshot,
     ? namedSession(data, currentSession.sessionId, sessionTitle(currentSession, currentSession.projections?.values || {}))
     : selectedSession ? namedSession(data,selectedSession) : '选择会话后开始'
   return <EngineUiBlockedContext.Provider value={parentBlocked || resizing}><div ref={workspace} className={`brain-workbench ${collapsed ? 'dock-collapsed' : ''} ${resizing ? 'pane-resizing' : ''}`} style={{ '--brain-dock-width': `${dockWidth.value}px`, '--brain-quick-height': `${quickHeight.value}px` } as CSSProperties}>
-    <div className={`brain-graph ${quickChatOpen ? 'quick-chat-open' : ''}`}>
+    <div ref={graph} className={`brain-graph ${quickChatOpen ? 'quick-chat-open' : ''}`}>
       <div className="brain-graph-canvas"><NeuralSpace data={data} sessions={sessions} engine={engine} sessionSnapshot={sessionSnapshot} update={update} report={report} initialSelected={initialSelected} focusedNode={focusedNode} onSelectNode={selectNode} onOpen={openNode} onSession={selectSession} /></div>
       {quickChatOpen && <PaneDivider label="调整中枢对话高度" orientation="horizontal" value={quickHeight.value} min={quickHeight.min} max={quickHeight.max} direction={-1} onChange={quickChatHeight => setLayout({ quickChatHeight })} onActiveChange={setResizing} />}
       <section className="brain-quick-chat" aria-label="中枢快速对话">
+        <header className="brain-quick-chat-header">
+        <div className="brain-quick-chat-title"><strong>AI对话</strong>{quickChatOpen && <ConversationExpandButton region={graph} />}</div>
         <button className="brain-quick-chat-toggle" aria-label={quickChatOpen ? '收起中枢对话' : '展开中枢对话'} aria-expanded={quickChatOpen} onClick={() => setLayout({ quickChatOpen: !quickChatOpen })}>
-          <PanelLeft size={15} /><span><strong>中枢对话</strong><small>{quickChatLabel}</small></span>
+          <span><small>{quickChatLabel}</small></span>
           <i className={currentSession?.running ? 'running' : ''}>{engine.status !== 'running' ? '等待引擎' : currentSession?.running ? '运行中' : selectedSession ? '空闲' : '未选择'}</i>
           {quickChatOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
         </button>
+        </header>
         {quickChatOpen && <div className="brain-quick-chat-body"><ChatPage agent={centerOf(data).agents.find(a=>a.sessionId===selectedSession)} scene={scene} engine={engine} report={report} initialSessionId={selectedSession} embedded onSessionChange={selectSession} /></div>}
       </section>
     </div>

@@ -8,6 +8,7 @@ import { uid, type AppData, type Document, type Learning, type Page, type Scene 
 import { useDocumentLibrary } from './DocumentLibrary'
 import { filePathKey, importedDocument, isMarkdownFile, isTextFile, type FileEntry, type ReadFile } from './document-library-model'
 import './knowledge.css'
+import { KnowledgeArchive } from './KnowledgeArchive'
 
 interface Props {
   data: AppData
@@ -126,7 +127,12 @@ function KnowledgeTree({ space, query, selected, onSelect }: { space: KnowledgeS
   </div>
 }
 
-export function KnowledgePage({ data, update, report, go }: Props) {
+export function KnowledgePage(props: Props) {
+  const [scenes, setScenes] = useState(false)
+  return scenes ? <div className="knowledge-legacy"><button className="knowledge-return" onClick={() => setScenes(false)}>← 返回资料档案</button><SceneKnowledgePage {...props} /></div> : <KnowledgeArchive report={props.report} onScenes={() => setScenes(true)} />
+}
+
+function SceneKnowledgePage({ data, update, report, go }: Props) {
   const library = useDocumentLibrary()
   const [spaceId, setSpaceId] = useState('')
   const [query, setQuery] = useState('')

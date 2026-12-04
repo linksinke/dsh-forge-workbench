@@ -14,6 +14,7 @@ import {
   type SkillSession,
 } from './extension-catalog'
 import './extensions.css'
+import { LocalMcpControls } from './LocalMcpControls'
 
 function PluginRows({ rows, query }: { rows: PluginRow[]; query: string }) {
   const visible = rows.filter(row => `${row.moduleName} ${row.entryId || ''} ${row.meta?.title?.zh || ''} ${row.meta?.title?.en || ''}`.toLowerCase().includes(query.toLowerCase()))
@@ -75,7 +76,8 @@ export function EngineExtensions({ running, directory, report }: { running: bool
 
   const selected = sessions.find(session => session.sessionId === sessionId)
   return <div className="engine-catalog">
-    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎的实际扩展</h2><p>查看当前宿主、智能体预设和会话可见的方法。配置由 Harness 管理。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
+    <LocalMcpControls revision={revision} />
+    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎的实际扩展</h2><p>随附预设首次连接自动登记；插件、Skill 和 MCP 的增删与启停由 Harness 管理，后续启动保留你的选择。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
     {!running ? (
       <Empty
         icon={<Boxes size={30} />}

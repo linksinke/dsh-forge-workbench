@@ -24,6 +24,7 @@ import { modes, missionLabels, type useOrchestrator } from './orchestrator'
 import { routeMission } from './mission-routing'
 import './mission-control.css'
 import './command-center.css'
+import { programDirectory } from './program-workspace'
 
 interface Props {
   data: AppData
@@ -147,7 +148,7 @@ export function MissionControl({
               </select>
               <ChevronDown size={12} />
             </div>
-            <span className="command-route" title={route.scene.directory}>
+            <span className="command-route" title={programDirectory(data)}>
               <FolderOpen size={12} />
               {route.scene.title}
               {goal.trim() && route.mode !== 'auto' && (

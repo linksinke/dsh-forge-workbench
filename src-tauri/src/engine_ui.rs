@@ -3,6 +3,7 @@ use crate::Workbench;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{Emitter, Manager, State};
 
 const LABEL: &str = "engine-inline";
@@ -13,12 +14,29 @@ pub struct EngineUi {
     gate: tokio::sync::Mutex<UiState>,
     selection: Arc<Mutex<Option<String>>>,
     target: Arc<Mutex<Option<String>>>,
+    compact: Arc<AtomicBool>,
+    hide_header: Arc<AtomicBool>,
 }
 
 #[derive(Default)]
 struct UiState {
+    visible: bool,
     owner: Option<String>,
     generation: Option<u64>,
+}
+
+#[tauri::command]
+pub async fn engine_ui_speech(app: tauri::AppHandle, webview: tauri::Webview, ui: State<'_, EngineUi>, owner: String, frame: Value) -> Result<(), String> {
+    if webview.label() != "main" { return Err("无效的语音输入请求".into()); }
+    let state = ui.gate.lock().await;
+    if !state.visible || state.owner.as_deref() != Some(owner.as_str()) { return Err("语音输入宿主已切换".into()); }
+    let kind = frame["kind"].as_str().ok_or("无效的语音事件")?;
+    if !["begin", "ready", "partial", "final", "done", "error"].contains(&kind)
+        || frame["runId"].as_str().is_none_or(|id| uuid::Uuid::parse_str(id).is_err())
+        || frame["sequence"].as_u64().is_none()
+        || frame["text"].as_str().is_none_or(|text| text.chars().count() > 10_000) { return Err("无效的语音事件".into()); }
+    app.get_webview(LABEL).ok_or("官方输入框尚未加载")?
+        .eval(format!("window.__forgeSpeech?.({});", frame)).map_err(|_| "无法更新语音输入".into())
 }
 
 #[derive(Deserialize)]
@@ -30,6 +48,10 @@ pub struct UiRequest {
     session_id: Option<String>,
     #[serde(default)]
     reload: bool,
+    #[serde(default)]
+    compact: bool,
+    #[serde(default)]
+    hide_header: bool,
 }
 
 #[derive(Deserialize)]
@@ -84,7 +106,9 @@ pub async fn engine_ui_sync(
     if !request.visible {
         // 卸载旧宿主的异步请求不能盖住新宿主。
         if state.owner.as_deref() == Some(request.owner.as_str()) {
+            state.visible = false;
             if let Some(view) = app.get_webview(LABEL) {
+                let _ = view.eval("window.__forgeSpeechReset?.();");
                 view.hide().map_err(|e| e.to_string())?;
             }
         }
@@ -115,12 +139,15 @@ pub async fn engine_ui_sync(
     }
     let status = workbench.engine.status().await;
     if status["connected"] != true {
+        state.visible = false;
         if let Some(view) = app.get_webview(LABEL) {
             let _ = view.hide();
         }
         return Err("官方引擎尚未连接".into());
     }
     let generation = status["generation"].as_u64().ok_or("引擎代次不可用")?;
+    ui.compact.store(request.compact, Ordering::Relaxed);
+    ui.hide_header.store(request.hide_header, Ordering::Relaxed);
     let needs_auth = state.generation != Some(generation) || app.get_webview(LABEL).is_none();
     if needs_auth {
         *ui.target.lock().map_err(|_| "会话选择状态不可用")? = requested.clone();
@@ -134,6 +161,8 @@ pub async fn engine_ui_sync(
         let target = ui.target.clone();
         let event_app = app.clone();
         let selection = ui.selection.clone();
+        let compact = ui.compact.clone();
+        let hide_header = ui.hide_header.clone();
         *selection.lock().map_err(|_| "会话联动状态不可用")? = requested.clone();
         let script = include_str!("engine_ui_bridge.js")
             .replace("__FORGE_INITIAL_SELECTION__", &json!(requested).to_string())
@@ -149,14 +178,18 @@ pub async fn engine_ui_sync(
                         "about:blank".parse().map_err(|_| "内嵌初始化失败")?,
                     ),
                 )
-                .data_directory(workbench.paths.data_dir.join("webview/engine-console"))
+                .data_directory(workbench.paths.component("webview").join("engine-console"))
                 .initialization_script(script)
+                .initialization_script(format!("window.__forgeEngineLayoutCompact = {};", request.compact))
+                .initialization_script(format!("window.__forgeEngineHideHeader = {};", request.hide_header))
+                .initialization_script(include_str!("engine_ui_speech.js"))
                 .initialization_script(include_str!("viewport_bridge.js"))
                 .on_page_load(move |view, payload| {
                     // 初次加载中收到的目标不能在 about:blank 上执行后丢失。
                     if payload.event() == tauri::webview::PageLoadEvent::Finished
                         && payload.url().origin() == loaded_origin
                     {
+                        let _ = view.eval(format!("window.__forgeEngineLayout?.({}, {});", compact.load(Ordering::Relaxed), hide_header.load(Ordering::Relaxed)));
                         let desired = target.lock().ok().and_then(|mut value| value.take());
                         if desired.is_some() {
                             let script = include_str!("engine_ui_select.js")
@@ -166,6 +199,18 @@ pub async fn engine_ui_sync(
                     }
                 })
                 .on_navigation(move |url| {
+                    if url.origin() == allowed && url.path() == "/_forge/speech" {
+                        if let Some((_, action)) = url.query_pairs().find(|(key, _)| key == "action") {
+                            if matches!(action.as_ref(), "start" | "stop" | "cancel") {
+                                if let Some((_, id)) = url.query_pairs().find(|(key, _)| key == "runId") {
+                                    if uuid::Uuid::parse_str(&id).is_ok() {
+                                        let _ = event_app.emit_to("main", "forge:engine-ui-speech", json!({"action":action,"runId":id}));
+                                    }
+                                }
+                            }
+                        }
+                        return false;
+                    }
                     if url.origin() == allowed && crate::viewport_menu::forward(&event_app, url, "engine") {
                         return false;
                     }
@@ -212,6 +257,8 @@ pub async fn engine_ui_sync(
         state.generation = Some(generation);
     }
     let view = app.get_webview(LABEL).ok_or("官方内嵌页面不可用")?;
+    view.eval(format!("window.__forgeEngineLayoutCompact = {}; window.__forgeEngineHideHeader = {}; window.__forgeEngineLayout?.({}, {});", request.compact, request.hide_header, request.compact, request.hide_header))
+        .map_err(|_| "官方对话布局更新失败")?;
     let current = ui
         .selection
         .lock()
@@ -235,6 +282,11 @@ pub async fn engine_ui_sync(
     })
     .map_err(|e| e.to_string())?;
     view.show().map_err(|e| e.to_string())?;
+    crate::native_host::parent_position_changed(&view)?;
+    if state.owner.as_deref() != Some(request.owner.as_str()) {
+        let _ = view.eval("window.__forgeSpeechReset?.();");
+    }
     state.owner = Some(request.owner);
+    state.visible = true;
     Ok(json!({"visible":true,"generation":generation}))
 }

@@ -5,7 +5,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cacheRoot, evidenceRoot, nodeExecutable, releaseRoot } from './build-layout.mjs';
 
-const runtime = join(releaseRoot, 'bundled-runtime', 'engine');
+const { layout } = await import('../integrations/portable-layout.mjs');
+const runtime = layout(releaseRoot).path('engine');
 const root = join(cacheRoot, `extension-catalog-${Date.now()}`);
 const node = nodeExecutable;
 const require = createRequire(join(runtime, 'package.json'));

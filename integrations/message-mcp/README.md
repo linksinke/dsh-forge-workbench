@@ -10,7 +10,7 @@
 python install.py
 ```
 
-默认从本包位置推导相邻构建工程release；可用 `--release` 显式指定。安装在现有 `mcp-manager` 的 servers 下增加两个服务键，逐字保留其余profile正文；配置备份留在便携 `data/backups/message-mcp/`。使用锁定的官方MCP SDK 1.32.2（MIT），npm安装禁止生命周期脚本，不改官方引擎源码，不编译或替换EXE，不启动用户引擎。独立package-lock不改主应用锁文件。
+默认从本包位置推导相邻构建工程release；可用 `--release` 显式指定。安装器与creative/local共用相邻的 `integrations/mcp_profile.py`，合并为单个 `mcp-manager`，保留所有旧服务参数及其他配置；兼容合并无冲突的历史重复条目，同名冲突或重复安装拒绝。管理条目会重新序列化，其余条目原文保留；备份留在便携 `data/backups/message-mcp/`。最终官方合成检查所有预期配置，失败恢复自身profile写入，并发修改不覆盖。使用锁定的官方MCP SDK 1.32.2（MIT），npm安装禁止生命周期脚本，不改官方引擎源码，不编译或替换EXE，不启动用户引擎。独立package-lock不改主应用锁文件。
 
 引擎以便携 `程序工作区` 为cwd时，两个配置项以相对路径定位Node、MCP和策略，移动整个便携目录后仍可定位。任意外部宿主应按该宿主cwd重新生成运行配置；不要复制旧机器盘符。配置属于官方 `mcp-manager.servers`，两个稳定namespace为 `forge-wechat` / `forge-qq`。
 

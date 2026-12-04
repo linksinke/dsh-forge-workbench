@@ -3,7 +3,16 @@ import { ExternalLink, LoaderCircle, RefreshCw } from 'lucide-react'
 import type { LearningSiteLocation, SiteNavigation } from './BilibiliSite'
 import { initialPreviewHistory, navigatePreview } from './learning-browser-preview'
 
-/** 浏览器开发预览直接加载官网，不代理网页、登录信息或脚本。 */
+
+/**
+ * 渲染 B 站官网内嵌预览区域，并在地址变化时同步浏览历史与加载状态。
+ *
+ * 预览直接加载官网，不代理网页、登录信息或脚本；加载超时或失败时提供重试与独立打开入口。
+ *
+ * @param navigation 当前站点导航信息，用于计算预览历史与目标地址。
+ * @param onNavigate 地址变化时的回调，用于向上层同步当前浏览位置。
+ * @returns 包含工具栏与 iframe 的官网预览组件。
+ */
 export function BilibiliPreview({ navigation, onNavigate }: { navigation: SiteNavigation; onNavigate: (location: LearningSiteLocation) => void }) {
   const [history, setHistory] = useState(() => navigatePreview(initialPreviewHistory(), navigation))
   const [phase, setPhase] = useState<'loading' | 'loaded' | 'slow' | 'error'>('loading')

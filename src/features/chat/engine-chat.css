@@ -1,4 +1,4 @@
-.engine-chat-host{height:100%;width:100%;min-height:0;min-width:0;display:grid;grid-template-rows:34px minmax(0,1fr);background:var(--base);overflow:hidden}
+.engine-chat-host{height:100%;width:100%;min-height:0;min-width:0;display:grid;grid-template-rows:minmax(0,1fr);background:var(--base);overflow:hidden}
 .engine-chat-tools{display:flex;align-items:center;gap:8px;min-width:0;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);color:var(--muted)}
 .engine-chat-tools button{width:26px;height:26px;flex:0 0 26px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:5px;background:var(--raised);color:var(--text)}
 .engine-chat-tools button:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.engine-chat-tools button:disabled{opacity:.45;cursor:not-allowed}

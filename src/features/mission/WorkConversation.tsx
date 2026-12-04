@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
-import { Activity, CheckCheck, ChevronRight, ListTodo, MessageSquare, Plus, RefreshCw } from 'lucide-react'
+import { CheckCheck, ChevronRight, ListTodo, MessageSquare, RefreshCw } from 'lucide-react'
 import { EngineChat } from '@/features/chat/EngineChat'
+import { ConversationExpandButton } from '@/components/ConversationExpandButton'
 import { native } from '@/lib/native'
 import { useTracking } from './WorkTracking'
 import { bindingLabel } from './scene-sessions'
@@ -17,6 +18,9 @@ import type { ReceiptSpeechControl } from './useReceiptSpeech'
 import { paneExtent } from './brain-layout'
 import { usePaneSize } from './useBrainLayout'
 import './brain-workbench.css'
+import { programDirectory } from './program-workspace'
+import { ConversationReporting } from './ConversationReporting'
+import { roundChain } from './session-rounds'
 
 export interface WorkConversationProps {
   update?: (change:(s:AppData)=>AppData)=>void
@@ -44,6 +48,7 @@ export interface WorkConversationProps {
 export function WorkConversation({ data, scene, engine, sessions, sessionSnapshot, sessionId, onSessionChange, report, onOpen, collapsed = false, fullPage = false, monitorHeight, onMonitorHeightChange, onResizeActiveChange, focusedNode: externalFocus, onFocusNode, onReveal, update, receiptSpeech }: WorkConversationProps) {
   const tracking = useTracking()
   const currentScene = useRef(scene.id); currentScene.current = scene.id
+  const selectedSession = useRef(sessionId); selectedSession.current = sessionId
   const [ledgerOpen, setLedgerOpen] = useState(false)
   const dockId = useId()
   const [localFocus, setLocalFocus] = useState('')
@@ -67,20 +72,29 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
   const { work, unfinished } = summary
   const displayedWork = allWork ? work : unfinished
   const current = sessions.find(item => item.sessionId === sessionId)
+  const rounds = useMemo(() => sessionId ? roundChain(data, sessionId) : [], [data.sessionRounds, data.portableRoot, sessionId])
+  const roundIndex = rounds.indexOf(sessionId)
+  const previousRound = roundIndex > 0 ? rounds[roundIndex - 1] : undefined
   const currentMission = data.missions.find(item => item.sessionId === sessionId)
   const currentReading = usage.readings[sessionId]
   const valuesOf = (session: EngineSession) => usage.readings[session.sessionId]?.projection?.values || session.projections?.values || {}
   const currentValues = currentReading?.projection?.values || current?.projections?.values || {}
   const meter = sessionUsage(currentValues)
   const currentDirectory = current?.cwd || currentMission?.directory
-  const label = current ? namedSession(data,current.sessionId,sessionTitle(current, currentValues)) : currentMission?.title || (sessionId ? `会话 ${sessionId.slice(0, 8)}` : '选择或创建会话')
+  const autoCreate = useRef('')
+  useEffect(() => {
+    const directory=programDirectory(data)
+    if (!native || engine.status !== 'running' || sessionSnapshot && !sessionSnapshot.loaded || !data.programWorkspace?.workspaceId || sessionId || autoCreate.current === directory || defaultBrainSession(sessions,directory)) return
+    autoCreate.current=directory
+    void tracking.createSession(scene.id).then(result=>{if(currentScene.current===scene.id)onSessionChange(result.sessionId)}).catch(reason=>report(String(reason)))
+  }, [sessionId, engine.status, sessionSnapshot?.loaded, data.programWorkspace?.workspaceId, data.programWorkspace?.directory, sessions])
 
   useEffect(() => {
     if (!sessionId) {
-      const id = defaultBrainSession(sessions, scene.directory)
+      const id = defaultBrainSession(sessions, programDirectory(data))
       if (id) onSessionChange(id)
     }
-  }, [sessions, scene.directory, sessionId, onSessionChange])
+  }, [sessions, data.programWorkspace?.directory, data.portableRoot, sessionId, onSessionChange])
   useEffect(() => {
     const selected = work.find(item => item.nodeId === externalFocus)
     if (selected) {
@@ -101,10 +115,12 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
     if (item.sessionId) onSessionChange(item.sessionId)
   }
   const createSession = async () => {
+    if (creating) return
+    const source = sessionId
     setCreating(true)
     try {
-      const result = await tracking.createSession(scene.id)
-      if (currentScene.current === scene.id) selectSession(result.sessionId)
+      const result = source ? await tracking.nextRound(scene.id, source) : await tracking.createSession(scene.id)
+      if (currentScene.current === scene.id && selectedSession.current === source) selectSession(result.sessionId)
     } catch (error) { report(String(error)) }
     finally { setCreating(false) }
   }
@@ -115,8 +131,8 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
         <section className="brain-monitor" aria-label="工作盯盘">
           <header className="brain-panel-header">
             <div className="brain-tabs" role="tablist" aria-label="盯盘内容">
-              <button id={`${dockId}-work-tab`} role="tab" aria-controls={`${dockId}-work-panel`} aria-selected={tab === 'work'} onClick={() => setTab('work')}><ListTodo size={14} />工作盯盘 <b>{unfinished.length}</b></button>
-              <button id={`${dockId}-usage-tab`} role="tab" aria-controls={`${dockId}-usage-panel`} aria-selected={tab === 'usage'} onClick={() => setTab('usage')}><Activity size={14} />用量追踪</button>
+              <button id={`${dockId}-work-tab`} role="tab" aria-controls={`${dockId}-work-panel`} aria-selected={tab === 'work'} onClick={() => setTab('work')}>工作盯盘 <b>{unfinished.length}</b></button>
+              <button id={`${dockId}-usage-tab`} role="tab" aria-controls={`${dockId}-usage-panel`} aria-selected={tab === 'usage'} onClick={() => setTab('usage')}>用量追踪</button>
               <button data-receipt-tab role="tab" aria-selected={tab==='receipts'} onClick={()=>setTab('receipts')}>回执中心</button>
               <button role="tab" aria-selected={tab==='ledger'} onClick={()=>setTab('ledger')}>消息与问题</button>
             </div>
@@ -155,15 +171,13 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
         <PaneDivider className="brain-splitter" label="调整盯盘与对话高度" orientation="horizontal" value={split.value} min={split.min} max={split.max} onChange={setMonitorHeight} onActiveChange={onResizeActiveChange} />
         </>}
         <section className="brain-conversation" aria-label="DeepSeek Harness 对话">
-          <header className="brain-panel-header brain-chat-heading"><div className="brain-chat-title"><MessageSquare size={14} /><strong>DSH 对话</strong><span className={`brain-conversation-state ${current?.running && synchronized ? 'running' : ''}`} role="status">{engine.status !== 'running' ? '等待引擎' : !synchronized ? '等待同步' : current ? current.running ? '运行中' : '空闲' : sessionId ? '读取会话' : '未选择'}</span></div><label className="brain-session-picker"><span>会话</span><select aria-label="选择DSH会话" value={sessionId} onChange={event => selectSession(event.target.value)}>
-            {!sessionId && <option value="">选择会话</option>}
-            {sessionId && !current && <option value={sessionId}>{label}</option>}
-            {sorted.map(session => <option key={session.sessionId} value={session.sessionId}>{session.running ? '● ' : ''}{namedSession(data,session.sessionId,sessionTitle(session, valuesOf(session)))}</option>)}
-          </select></label><button className="icon-button" title={`在「${scene.title}」新建对话`} aria-label="在当前场景新建对话" disabled={creating || engine.status !== 'running' || !native} onClick={() => { void createSession() }}><Plus size={15} /></button></header>
-          <div className="brain-session-context" title={currentDirectory || (sessionId ? '正在读取原会话目录' : scene.directory)}>{sessionId ? `${bindingLabel(data, scene.id, sessionId, currentDirectory)} · ${currentDirectory || '正在读取'}` : `新会话目录 · ${scene.directory}`}</div>
+          <header className="brain-panel-header brain-chat-heading"><div className="brain-chat-title"><strong>{fullPage ? 'DSH 对话' : 'AI对话'}</strong>{!fullPage && <ConversationExpandButton region={dock} />}</div><div className="brain-chat-actions"><button className="brain-next-round" title={sessionId ? '继承当前会话历史，开始新一轮；已有下一轮时直接返回' : '准备第一轮对话'} aria-label="新一轮" disabled={creating || engine.status !== 'running' || engine.connected === false || !native} onClick={() => { void createSession() }}><RefreshCw size={13} className={creating ? 'spin' : ''} />{creating ? '接管中…' : '新一轮'}</button></div></header>
+          {rounds.length > 1 && <nav className="brain-round-navigation" aria-label="对话轮次"><button disabled={!previousRound || creating} onClick={() => previousRound && selectSession(previousRound)}>上一轮</button><label>轮次<select aria-label="选择对话轮次" value={sessionId} disabled={creating} onChange={event => selectSession(event.target.value)}>{rounds.map((id, index) => <option key={id} value={id}>第 {index + 1} 轮{index === rounds.length - 1 ? ' · 最新' : ''}</option>)}</select></label><span title="本轮继承接管时的历史；之后在旧轮追加的消息不会自动同步">历史已关联</span></nav>}
+          <ConversationReporting data={data} sessionId={sessionId} update={update} />
+          <div className="brain-session-context" title={currentDirectory || (sessionId ? '正在读取原会话目录' : programDirectory(data))}>{sessionId ? `${bindingLabel(data, scene.id, sessionId, currentDirectory)} · ${currentDirectory || '正在读取'}` : `新会话目录 · ${programDirectory(data)}`}</div>
           {fullPage && <div className="ledger-toggle-row"><button aria-expanded={ledgerOpen} onClick={() => setLedgerOpen(v => !v)}>消息与问题{ledgerOpen ? ' · 收起' : ' · 展开'}</button></div>}
           {fullPage && ledgerOpen && <div className="conversation-ledger"><WorkLedgerPanel data={data} sessionId={sessionId} engine={engine} report={report} /></div>}
-          <div className="brain-chat-body">{sessionId && !current && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23} /><strong>正在读取所选官方会话</strong><span>会话确认后在此显示，可从上方选择其他会话。</span></div> : <EngineChat engine={engine} sessionId={sessionId} onSessionChange={acceptOfficialSession} visible={!collapsed} />}</div>
+          <div className="brain-chat-body">{native && !sessionId && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23}/><strong>正在准备程序工作区对话</strong><span>先核对工作区与已有会话；创建失败可点击“新一轮”重试。</span></div> : sessionId && !current && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23} /><strong>正在读取所选官方会话</strong><span>{fullPage ? '会话确认后在此显示；也可打开其他已有对话。' : '会话确认后在此显示，可从用量追踪选择其他会话。'}</span></div> : <EngineChat engine={engine} sessionId={sessionId} onSessionChange={acceptOfficialSession} visible={!collapsed} compact={!fullPage} hideHeader={!fullPage} />}</div>
           {sessionId && <footer className="brain-session-meter" title={currentReading?.error || '官方持久日志累计用量；解码速度由 decodeTokens / decodeMs 计算'}><span>{formatUsage(meter.turns)} 轮 · {formatUsage(meter.steps)} 步</span><span>{formatUsage(meter.total)} tok</span><span>{meter.speed === undefined ? '— tok/s' : `${meter.speed.toFixed(1)} tok/s`}</span>{currentReading?.error && <span className="stale">旧值</span>}</footer>}
         </section>
       </aside>

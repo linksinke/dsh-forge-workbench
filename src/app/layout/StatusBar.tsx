@@ -15,6 +15,7 @@ import { useAccountBalance } from '@/hooks/useAccountBalance'
 import { nativeOverlayLayoutEvent } from '@/features/chat/engine-ui-layout'
 import { centerOf } from '@/features/mission/agent-center'
 import type { ReceiptSpeechControl } from '@/features/mission/useReceiptSpeech'
+import { statusPopoverPosition } from './status-popover'
 import './statusbar.css'
 
 export interface StatusBarProps {
@@ -80,6 +81,7 @@ export function StatusBar(props: StatusBarProps) {
   const latestClose = useRef(onPanelChange)
   latestClose.current = onPanelChange
   const panelId = useId()
+  const [position, setPosition] = useState<ReturnType<typeof statusPopoverPosition> | null>(null)
   const seen = useRef<Set<string> | undefined>(undefined)
   const [completion, setCompletion] = useState<{ item: WorkNotification; extra: number }>()
   const [clock, setClock] = useState(Date.now)
@@ -103,12 +105,22 @@ export function StatusBar(props: StatusBarProps) {
 
   // 状态栏始终32px。弹窗重叠时临时隐藏原生网页，不裁切或挤压其布局。
   useLayoutEffect(() => {
-    if (!panel || !dialog.current) return
-    const notify = () => window.dispatchEvent(new Event(nativeOverlayLayoutEvent))
-    const observer = new ResizeObserver(notify)
+    if (!panel || !dialog.current) { setPosition(null); return }
+    const place = () => {
+      if (!dialog.current) return
+      const anchor = trigger.current?.isConnected ? trigger.current : container.current?.querySelector<HTMLButtonElement>('.footer-more')
+      if (!anchor) return
+      const bounds = dialog.current.getBoundingClientRect()
+      const next = statusPopoverPosition(anchor.getBoundingClientRect(), bounds, { width: window.innerWidth, height: window.innerHeight })
+      setPosition(current => current?.left === next.left && current?.top === next.top && current?.maxHeight === next.maxHeight ? current : next)
+      window.dispatchEvent(new Event(nativeOverlayLayoutEvent))
+    }
+    const observer = new ResizeObserver(place)
     observer.observe(dialog.current)
-    notify()
-    return () => { observer.disconnect(); requestAnimationFrame(notify) }
+    if (container.current) observer.observe(container.current)
+    window.addEventListener('resize', place)
+    place()
+    return () => { observer.disconnect(); window.removeEventListener('resize', place); requestAnimationFrame(() => window.dispatchEvent(new Event(nativeOverlayLayoutEvent))) }
   }, [panel])
 
   useEffect(() => {
@@ -131,12 +143,12 @@ export function StatusBar(props: StatusBarProps) {
   }
   useEffect(() => {
     if (!panel) return
-    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    const focusFrame = requestAnimationFrame(() => dialog.current?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true }))
     const outside = (event: PointerEvent) => { if (!container.current?.contains(event.target as Node)) latestClose.current(null) }
     const escape = (event: KeyboardEvent) => { if (event.key === 'Escape') { latestClose.current(null); trigger.current?.focus({ preventScroll: true }) } }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
-    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+    return () => { cancelAnimationFrame(focusFrame); document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
   }, [panel])
   const toggle = (next: StatusPanel, event: MouseEvent<HTMLButtonElement>) => {
     trigger.current = event.currentTarget
@@ -168,7 +180,7 @@ export function StatusBar(props: StatusBarProps) {
       <button className="footer-more" title="更多运行信息" aria-label="更多运行信息" onClick={event => toggle('more', event)} {...disclosure('more')}><MoreHorizontal size={16} /></button>
     </div>
 
-    {panel && <section ref={dialog} data-native-overlay className={`footer-popover ${panel === 'sessions' || panel === 'running' ? 'footer-popover-left' : ''} ${panel === 'storage' ? 'footer-popover-center' : ''}`} role="dialog" aria-label={titles[panel]} id={panelId}>
+    {panel && <section ref={dialog} data-native-overlay className="footer-popover" style={position ? { ...position, visibility: 'visible' } : { visibility: 'hidden' }} role="dialog" aria-label={titles[panel]} id={panelId}>
       <header><h2>{titles[panel]}</h2><button aria-label="关闭底栏详情" title="关闭" onClick={() => close(true)}><X size={16} /></button></header>
       <div className="footer-popover-body">
         {panel === 'more' && <AccountUsage balance={balance} onShowUsage={() => { close(); props.onShowBrain() }} onSettings={() => { close(); props.onShowSettings() }} />}

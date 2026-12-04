@@ -7,11 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { cacheRoot, evidenceRoot, nodeExecutable, releaseRoot } from './build-layout.mjs';
 
 const scriptDirectory = dirname(fileURLToPath(import.meta.url));
-const engine = join(releaseRoot, 'bundled-runtime', 'engine');
+const { layout } = await import('../integrations/portable-layout.mjs');
+const releasePaths = layout(releaseRoot);
+const engine = releasePaths.path('engine');
 const testRoot = join(cacheRoot, 'engine-test');
 const evidence = evidenceRoot;
 const node = nodeExecutable;
-const moli = join(releaseRoot, 'bundled-runtime', 'browser', 'moli', 'moli-v1.1.29-x86_64-pc-windows-msvc', 'moli.exe');
+const moli = join(releasePaths.path('moli'), 'moli-v1.1.29-x86_64-pc-windows-msvc', 'moli.exe');
 const require = createRequire(join(engine, 'package.json'));
 const WebSocket = require('ws');
 await mkdir(testRoot, { recursive: true });

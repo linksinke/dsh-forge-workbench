@@ -18,6 +18,7 @@ export { missionLabels, modes, missionPrompt, missionOutcome } from './missions'
 import { missionOutcome } from './missions'
 import { withMissionIdentities } from './agent-center'
 import { routeMission } from './mission-routing'
+import { programDirectory } from './program-workspace'
 import { missionHistory } from './mission-history'
 import { resumeMission, missionContent } from './mission-resume'
 import { artifactPlan, summarizeChecks, type ArtifactCheck, type Verification } from './verification'
@@ -145,7 +146,7 @@ export function useOrchestrator(data: AppData | undefined, update: Update, persi
     const current = dataRef.current
     if (!current || !goal.trim()) return
     const route = routeMission(current, goal, mode)
-    const mission: Mission = { id: uid(), requestId: uid(), sessionId: uid(), title: goal.trim().split('\n')[0].slice(0, 70), goal: goal.trim(), sceneId: route.scene.id, directory: route.scene.directory, mode: route.mode, status: 'queued', createdAt: now(), updatedAt: now() }
+    const mission: Mission = { id: uid(), requestId: uid(), sessionId: uid(), title: goal.trim().split('\n')[0].slice(0, 70), goal: goal.trim(), sceneId: route.scene.id, directory: programDirectory(current), mode: route.mode, status: 'queued', createdAt: now(), updatedAt: now() }
     let prepared=mission
     await persist(state => {
       const next=withMissionIdentities(state,{...state,missions:[mission,...state.missions]})

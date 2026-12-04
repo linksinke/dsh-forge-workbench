@@ -26,7 +26,6 @@ import {
   type CustomerStage,
   type CustomerTier,
   type Delivery,
-  type DeliveryKind,
   type DeliveryQuadrant,
   type DeliveryStatus,
   type ManagedMessage,
@@ -54,7 +53,7 @@ import { isChannelIsolated } from './wechat-watch-model'
 
 type OperationsTab = 'deliveries' | 'customers' | 'messages' | 'payments'
 type DeliveryView = 'board' | 'matrix'
-type ModalKind = 'customer' | 'delivery' | 'priority' | 'message' | 'payment' | null
+type ModalKind = 'customer' | 'priority' | 'message' | 'payment' | null
 
 interface Props {
   data: AppData
@@ -127,7 +126,6 @@ const boardGroups: { id: string; label: string; statuses: DeliveryStatus[] }[] =
 ]
 
 const defaultCustomer = () => ({ name: '', source: '', stage: 'lead' as CustomerStage, tier: 'normal' as CustomerTier, note: '' })
-const defaultDelivery = (month: string) => ({ customerId: '', title: '', kind: 'paid' as DeliveryKind, month, dueAt: '', expected: '', acceptance: '' })
 const defaultMessage = () => ({ channel: 'wechat' as MessageChannel, customerId: '', sender: '', summary: '', intent: '业务咨询', risk: 'L2' as MessageRisk, isGroup: false })
 const defaultPayment = () => ({ channel: 'wechat' as PaymentChannel, customerId: '', amount: '', memo: '', paidAt: new Date().toISOString().slice(0, 10) })
 const defaultPriority = () => ({ deliveryId: '', quadrant: 'unassessed' as DeliveryQuadrant, priorityReason: '', effortPoints: '0', owner: '', blocked: false })
@@ -142,7 +140,6 @@ export function OperationsPage({ data, update, report, initialSelected = '', onA
   const [selectedMessageId, setSelectedMessageId] = useState('')
   const [selectedPaymentId, setSelectedPaymentId] = useState('')
   const [customerForm, setCustomerForm] = useState(defaultCustomer)
-  const [deliveryForm, setDeliveryForm] = useState(() => defaultDelivery(month))
   const [messageForm, setMessageForm] = useState(defaultMessage)
   const [paymentForm, setPaymentForm] = useState(defaultPayment)
   const [priorityForm, setPriorityForm] = useState(defaultPriority)
@@ -178,7 +175,6 @@ export function OperationsPage({ data, update, report, initialSelected = '', onA
     if (tab === 'customers') setModal('customer')
     else if (tab === 'messages') setModal('message')
     else if (tab === 'payments') setModal('payment')
-    else { setDeliveryForm(defaultDelivery(month)); setModal('delivery') }
   }
 
   const customerName = (id: string) => operations.customers.find(item => item.id === id)?.name || '未绑定客户'
@@ -189,23 +185,6 @@ export function OperationsPage({ data, update, report, initialSelected = '', onA
     const customer: Customer = { id: uid(), ...customerForm, name: customerForm.name.trim(), source: customerForm.source.trim(), note: customerForm.note.trim(), createdAt: timestamp, updatedAt: timestamp }
     update(state => ({ ...state, operations: { ...state.operations, customers: [customer, ...state.operations.customers] } }))
     setCustomerForm(defaultCustomer())
-    closeModal()
-  }
-
-  const saveDelivery = () => {
-    const amount = deliveryForm.kind === 'help' ? 0 : parseMoney(deliveryForm.expected)
-    if (deliveryForm.kind === 'paid' && amount === undefined) { report('请输入有效的预计金额'); return }
-    const timestamp = now()
-    const delivery: Delivery = {
-      id: uid(), customerId: deliveryForm.customerId, title: deliveryForm.title.trim(), kind: deliveryForm.kind,
-      month: deliveryForm.month, status: 'clarify', dueAt: deliveryForm.dueAt,
-      expectedAmountMinor: amount || 0, acceptance: deliveryForm.acceptance.trim(), quadrant: 'unassessed',
-      priorityReason: '', effortPoints: 0, owner: '', blocked: false, priorityUpdatedAt: '', priorityHistory: [],
-      createdAt: timestamp, updatedAt: timestamp,
-    }
-    update(state => ({ ...state, operations: { ...state.operations, deliveries: [delivery, ...state.operations.deliveries] } }))
-    setMonth(delivery.month)
-    setDeliveryForm(defaultDelivery(delivery.month))
     closeModal()
   }
 
@@ -314,7 +293,7 @@ export function OperationsPage({ data, update, report, initialSelected = '', onA
         </div>
         <div className="operations-search"><Search size={15} /><input value={query} onChange={event => setQuery(event.target.value)} placeholder="搜索当前区域" aria-label="搜索当前区域" /></div>
         <input className="month-picker" type="month" value={month} onChange={event => setMonth(event.target.value)} aria-label="经营月份" />
-        <AddButton onClick={openCreate}>{tab === 'deliveries' ? '新建交付' : tab === 'customers' ? '新建客户' : tab === 'messages' ? '记录消息' : '登记流水'}</AddButton>
+        {tab !== 'deliveries' && <AddButton onClick={openCreate}>{tab === 'customers' ? '新建客户' : tab === 'messages' ? '记录消息' : '登记流水'}</AddButton>}
       </header>
 
       <div className="operations-tabs" role="tablist" aria-label="经营区域">
@@ -343,8 +322,6 @@ export function OperationsPage({ data, update, report, initialSelected = '', onA
 
       {modal === 'customer' && <Modal title="新建客户" onClose={closeModal}><form onSubmit={event => { event.preventDefault(); saveCustomer() }}><Field label="客户名称"><input autoFocus required value={customerForm.name} onChange={event => setCustomerForm({ ...customerForm, name: event.target.value })} /></Field><div className="operations-form-grid"><Field label="客户来源"><input required value={customerForm.source} onChange={event => setCustomerForm({ ...customerForm, source: event.target.value })} placeholder="介绍、微信搜索、抖音…" /></Field><Field label="人工标记"><select value={customerForm.tier} onChange={event => setCustomerForm({ ...customerForm, tier: event.target.value as CustomerTier })}>{Object.entries(customerTiers).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field></div><Field label="关系阶段"><select value={customerForm.stage} onChange={event => setCustomerForm({ ...customerForm, stage: event.target.value as CustomerStage })}>{Object.entries(customerStages).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field><Field label="备注"><textarea rows={3} value={customerForm.note} onChange={event => setCustomerForm({ ...customerForm, note: event.target.value })} /></Field><ModalActions onClose={closeModal} disabled={!customerForm.name.trim() || !customerForm.source.trim()} /></form></Modal>}
 
-      {modal === 'delivery' && <Modal title="新建交付" onClose={closeModal}><form onSubmit={event => { event.preventDefault(); saveDelivery() }}><Field label="交付名称"><input autoFocus required value={deliveryForm.title} onChange={event => setDeliveryForm({ ...deliveryForm, title: event.target.value })} /></Field><div className="operations-form-grid"><Field label="客户"><select required value={deliveryForm.customerId} onChange={event => setDeliveryForm({ ...deliveryForm, customerId: event.target.value })}><option value="">选择客户</option>{operations.customers.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field><Field label="类型"><select value={deliveryForm.kind} onChange={event => setDeliveryForm({ ...deliveryForm, kind: event.target.value as DeliveryKind })}><option value="paid">收费交付</option><option value="help">免费帮忙</option></select></Field></div><div className="operations-form-grid"><Field label="管理月份"><input type="month" required value={deliveryForm.month} onChange={event => setDeliveryForm({ ...deliveryForm, month: event.target.value })} /></Field><Field label="计划交付日"><input type="date" value={deliveryForm.dueAt} onChange={event => setDeliveryForm({ ...deliveryForm, dueAt: event.target.value })} /></Field></div>{deliveryForm.kind === 'paid' && <Field label="预计金额（元）"><input required inputMode="decimal" value={deliveryForm.expected} onChange={event => setDeliveryForm({ ...deliveryForm, expected: event.target.value })} placeholder="0.00" /></Field>}<Field label="验收口径"><textarea rows={3} value={deliveryForm.acceptance} onChange={event => setDeliveryForm({ ...deliveryForm, acceptance: event.target.value })} /></Field><ModalActions onClose={closeModal} disabled={!deliveryForm.title.trim() || !deliveryForm.customerId || (deliveryForm.kind === 'paid' && !deliveryForm.expected.trim())} /></form></Modal>}
-
       {modal === 'priority' && <Modal title="评估交付优先级" onClose={closeModal}><form onSubmit={event => { event.preventDefault(); savePriority() }}><Field label="四象限"><select autoFocus value={priorityForm.quadrant} onChange={event => setPriorityForm({ ...priorityForm, quadrant: event.target.value as DeliveryQuadrant })}>{Object.entries(quadrantLabels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field><Field label="判断依据"><textarea required={priorityForm.quadrant !== 'unassessed'} rows={3} value={priorityForm.priorityReason} onChange={event => setPriorityForm({ ...priorityForm, priorityReason: event.target.value })} placeholder="客户承诺、截止时间、依赖、等待成本或复用价值" /></Field><div className="operations-form-grid"><Field label="计划精力点"><input type="number" min="0" step="1" value={priorityForm.effortPoints} onChange={event => setPriorityForm({ ...priorityForm, effortPoints: event.target.value })} /></Field><Field label="负责人"><input value={priorityForm.owner} onChange={event => setPriorityForm({ ...priorityForm, owner: event.target.value })} placeholder={priorityForm.quadrant === 'delegate' ? '转交负责人' : '本人或协作者'} /></Field></div><label className="operations-check"><input type="checkbox" checked={priorityForm.blocked} onChange={event => setPriorityForm({ ...priorityForm, blocked: event.target.checked })} />当前存在阻塞</label><ModalActions onClose={closeModal} disabled={priorityForm.quadrant !== 'unassessed' && !priorityForm.priorityReason.trim()} /></form></Modal>}
 
       {modal === 'message' && <Modal title="记录消息待办" onClose={closeModal}><form onSubmit={event => { event.preventDefault(); saveMessage() }}><div className="operations-form-grid"><Field label="渠道"><select value={messageForm.channel} onChange={event => setMessageForm({ ...messageForm, channel: event.target.value as MessageChannel })}>{Object.entries(messageChannels).map(([value, label]) => <option value={value} key={value}>{label}</option>)}</select></Field><Field label="客户"><select value={messageForm.customerId} onChange={event => setMessageForm({ ...messageForm, customerId: event.target.value })}><option value="">未绑定</option>{operations.customers.map(item => <option value={item.id} key={item.id}>{item.name}</option>)}</select></Field></div><Field label="发件人"><input required value={messageForm.sender} onChange={event => setMessageForm({ ...messageForm, sender: event.target.value })} /></Field><label className="operations-check"><input type="checkbox" checked={messageForm.isGroup} onChange={event => setMessageForm({ ...messageForm, isGroup: event.target.checked })} />群聊，仅记录过滤结果</label>{!messageForm.isGroup && <><Field label="内容摘要"><textarea required rows={3} value={messageForm.summary} onChange={event => setMessageForm({ ...messageForm, summary: event.target.value })} /></Field><div className="operations-form-grid"><Field label="意图"><input value={messageForm.intent} onChange={event => setMessageForm({ ...messageForm, intent: event.target.value })} /></Field><Field label="风险"><select value={messageForm.risk} onChange={event => setMessageForm({ ...messageForm, risk: event.target.value as MessageRisk })}><option value="L1">L1 安全回执</option><option value="L2">L2 业务推进</option><option value="L3">L3 承诺与资金</option><option value="L4">L4 敏感或异常</option></select></Field></div></>}<ModalActions onClose={closeModal} disabled={!messageForm.sender.trim() || (!messageForm.isGroup && !messageForm.summary.trim())} /></form></Modal>}
@@ -372,7 +349,7 @@ function DeliveryCard({ operations, item, customerName, onStatus, onPriority }: 
 }
 
 function DeliveryBoard({ operations, deliveries, customerName, onStatus, onPriority }: { operations: AppData['operations']; deliveries: Delivery[]; customerName: (id: string) => string; onStatus: (id: string, status: DeliveryStatus) => void; onPriority: (delivery: Delivery) => void }) {
-  if (!deliveries.length) return <Empty icon={<BriefcaseBusiness size={30} />} title="本月还没有交付" text="创建客户交付或免费帮忙事项后，会在这里按阶段推进。" />
+  if (!deliveries.length) return <Empty icon={<BriefcaseBusiness size={30} />} title="本月还没有交付" text="这里展示交付事项及阶段进展。" />
   return <div className="delivery-board">{boardGroups.map(group => <section className="delivery-column" key={group.id}><header><strong>{group.label}</strong><span>{deliveries.filter(item => group.statuses.includes(item.status)).length}</span></header><div className="delivery-column-scroll">{deliveries.filter(item => group.statuses.includes(item.status)).map(item => <DeliveryCard operations={operations} item={item} customerName={customerName} onStatus={onStatus} onPriority={onPriority} key={item.id} />)}</div></section>)}</div>
 }
 

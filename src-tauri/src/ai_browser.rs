@@ -170,8 +170,8 @@ pub async fn ai_browser_sync(
                 .data_directory(
                     workbench
                         .paths
-                        .data_dir
-                        .join(format!("webview/ai-sites/{}", site.id)),
+                        .component("webview")
+                        .join(format!("ai-sites/{}", site.id)),
                 )
                 .initialization_script(include_str!("viewport_bridge.js"))
                 .on_navigation(move |url| {
@@ -253,6 +253,7 @@ pub async fn ai_browser_sync(
         }
     }
     view.show().map_err(|e| e.to_string())?;
+    crate::native_host::parent_position_changed(&view)?;
     state.owner = Some(request.owner);
     Ok(json!({"visible": true,"url":view.url().ok().map(|url|url.to_string())}))
 }

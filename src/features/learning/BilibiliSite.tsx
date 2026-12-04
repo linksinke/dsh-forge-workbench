@@ -3,7 +3,9 @@ import { listen } from '@tauri-apps/api/event'
 import { BookOpen, LoaderCircle, RefreshCw } from 'lucide-react'
 import { call, native } from '@/lib/native'
 import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
-import { inlineHostBounds, nativeOverlayLayoutEvent, type InlineBounds } from '@/features/chat/engine-ui-layout'
+import { inlineHostBounds, type InlineBounds } from '@/features/chat/engine-ui-layout'
+import { createNativeHostPlacement } from '@/lib/native-host-placement'
+import { observeNativeHost } from '@/lib/native-host-events'
 import { bilibiliRefreshEvent } from '@/lib/viewport-refresh'
 import { BilibiliPreview } from './BilibiliPreview'
 
@@ -55,56 +57,24 @@ export function BilibiliSite({ navigation, onNavigate }: { navigation: SiteNavig
     }
     const element = host.current
     if (!element) return
-    let disposed = false
-    let frame = 0
-    let pending: Request | undefined
-    let busy = false
-    let previous = ''
     setReady(false)
     setError('')
-    const drain = async () => {
-      if (busy) return
-      busy = true
-      while (pending && !disposed) {
-        const request = pending
-        pending = undefined
-        try {
-          await synchronize(request)
-          if (!disposed) { setReady(true); setError('') }
-        } catch (value) { if (!disposed) setError(String(value)) }
-      }
-      busy = false
-    }
-    const place = () => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
+    const placement = createNativeHostPlacement({
+      read: () => {
         const bounds = inlineHostBounds(element)
         const request = { owner, visible: Boolean(bounds) && !document.hidden, bounds, navigation: wanted.current }
-        const key = JSON.stringify(request)
-        if (key === previous) return
-        previous = key
-        pending = request
-        void drain()
-      })
-    }
-    const observer = new ResizeObserver(place)
-    observer.observe(element)
-    placeCurrent.current = place
-    window.addEventListener('resize', place)
-    window.addEventListener('scroll', place, true)
-    window.addEventListener(nativeOverlayLayoutEvent, place)
-    document.addEventListener('visibilitychange', place)
-    place()
+        return { request, key: JSON.stringify(request) }
+      },
+      send: synchronize,
+      success: () => { setReady(true); setError('') },
+      failure: value => setError(String(value)),
+    })
+    placeCurrent.current = placement.place
+    const unobserve = observeNativeHost(element, placement.place, placement.recover)
     return () => {
-      disposed = true
-      pending = undefined
+      placement.dispose()
+      unobserve()
       placeCurrent.current = () => {}
-      cancelAnimationFrame(frame)
-      observer.disconnect()
-      window.removeEventListener('resize', place)
-      window.removeEventListener('scroll', place, true)
-      window.removeEventListener(nativeOverlayLayoutEvent, place)
-      document.removeEventListener('visibilitychange', place)
       void synchronize({ owner, visible: false }).catch(() => undefined)
     }
   }, [available, owner, retry])

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { stepWater, stillWater, waterGlow } from '../src/features/mission/neural-water.ts'
 
-test('water responds with inertia and settles back without accumulating camera drift', () => {
+test('水域以惯性响应并回稳，不累积镜头漂移', () => {
   let state = stillWater()
   state = stepWater(state, 1, -.6, 1 / 30)
   assert.ok(state.x > 0 && state.x < .02)
@@ -12,7 +12,7 @@ test('water responds with inertia and settles back without accumulating camera d
   assert.ok(Math.hypot(state.x, state.y, state.vx, state.vy) < .0001)
 })
 
-test('water stays bounded on pointer spikes and background resume, at different frame rates', () => {
+test('不同帧率下，指针突跳与后台恢复时水域运动均保持有界', () => {
   const sample = (fps: number) => {
     let state = stillWater()
     for (let i = 0; i < fps * 2; i++) state = stepWater(state, 1, -1, 1 / fps)
@@ -26,7 +26,7 @@ test('water stays bounded on pointer spikes and background resume, at different 
   }
 })
 
-test('ready hub lights steadily, real work radiates, stopped and disconnected work stays dark', () => {
+test('就绪中枢稳定点亮，实际工作增强辉光，停止与断连保持暗态', () => {
   const hub = { kind: 'workspace' as const, activity: 'working' as const, color: '#7ce7ff' }
   const idle = waterGlow(hub, true, false), busy = waterGlow(hub, true, true)
   assert.equal(idle.lit, true); assert.equal(idle.working, false)

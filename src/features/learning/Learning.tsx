@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, FileText, FolderOpen, Home, MessageSquare, NotebookPen, Plus, RefreshCw, Sparkles, Trash2 } from 'lucide-react'
 import { Button, Field, Modal, dateLabel } from '@/components/ui'
+import { ConversationExpandButton } from '@/components/ConversationExpandButton'
 import { EngineChat, EngineUiBlockedContext } from '@/features/chat/EngineChat'
 import { WorkspaceFiles, type ImportedFile } from '@/features/mission/WorkspaceFiles'
 import { missionLabels, type useOrchestrator } from '@/features/mission/orchestrator'
@@ -10,6 +11,7 @@ import { BilibiliSite, type LearningSiteLocation, type SiteNavigation } from './
 import { bilibiliHome, bilibiliUrl, learningIdentity, learningPrompt, learningScene, resourceDirectory, sessionBelongsToLearning, sourceMarkdown } from './learning-context'
 import { clampLearningSidePercent, defaultLearningSidePercent, learningSidePercentFromPointer } from './learning-layout'
 import './learning.css'
+import { programDirectory } from '../mission/program-workspace'
 
 const learningSideStorageKey = 'dsh.learning.side-percent'
 
@@ -55,6 +57,7 @@ export function LearningPage({ data, update, persist, report, engine, control, i
   const [sidePercent, setSidePercent] = useState(storedLearningSidePercent)
   const actionLock = useRef(false)
   const workspace = useRef<HTMLDivElement>(null)
+  const side = useRef<HTMLElement>(null)
   const resizePointer = useRef<number | null>(null)
   const [filesRevision, setFilesRevision] = useState(0)
   const [conversationId, setConversationId] = useState(item?.sessionId || '')
@@ -105,7 +108,7 @@ export function LearningPage({ data, update, persist, report, engine, control, i
   const prepare = async (record: Learning): Promise<Learning> => {
     if (!native) throw new Error('请在桌面程序中连接学习资源目录与 DSH 会话')
     const targetScene = learningScene(data, record)
-    const directory = record.directory || resourceDirectory(targetScene, uid())
+    const directory = record.directory || resourceDirectory({ ...targetScene, directory: programDirectory(data) }, uid())
     const prepared = { ...record, directory, sceneId: targetScene.id }
     // 先持久化路径，再初始化来源文件；失败保留记录，可重试，不覆盖已有资料。
     await persist(state => ({ ...state, learning: state.learning.map(value => value.id === record.id ? { ...value, directory, sceneId: targetScene.id } : value) }))
@@ -182,9 +185,9 @@ export function LearningPage({ data, update, persist, report, engine, control, i
           setConstrainedSidePercent(sidePercent + (event.key === 'ArrowLeft' ? 3 : -3))
         }}><span /></div>
 
-      <aside className="learning-side">
+      <aside className="learning-side" ref={side}>
         <section className="learning-records" aria-label="学习记录与资源">
-          <header className="learning-panel-heading"><strong><BookOpen size={15} />学习记录 <small>{data.learning.length}</small></strong><button className="icon-button" aria-label="添加学习记录" title="添加学习记录" onClick={openAdd}><Plus size={16} /></button></header>
+          <header className="learning-panel-heading"><strong>学习记录 <small>{data.learning.length}</small></strong><button className="icon-button" aria-label="添加学习记录" title="添加学习记录" onClick={openAdd}><Plus size={16} /></button></header>
           <div className="learning-current"><select aria-label="选择学习记录" value={item?.id || ''} disabled={busy || !data.learning.length} onChange={event => setSelected(event.target.value)}>{!data.learning.length && <option value="">从 B 站选择一段视频开始</option>}{data.learning.map(value => <option key={value.id} value={value.id}>{value.title}</option>)}</select>{item && <button className="icon-button" aria-label="在左侧打开本课来源" title="在左侧打开本课来源" onClick={() => navigate(item.url)}><ArrowLeft size={14} /></button>}</div>
           <div className="learning-tabs" role="tablist" aria-label="学习资料"><button role="tab" aria-selected={tab === 'records'} onClick={() => setTab('records')}>学习历程</button><button role="tab" aria-selected={tab === 'files'} onClick={() => setTab('files')}>资源与产出</button>{item && <button className="learning-notes-button" title="时间笔记" onClick={() => setEditingNotes(true)}><NotebookPen size={13} />笔记</button>}</div>
           <div className="learning-record-body">
@@ -201,10 +204,10 @@ export function LearningPage({ data, update, persist, report, engine, control, i
         </section>
 
         <section className="learning-conversation" aria-label="学习 DSH 对话">
-          <header className="learning-panel-heading"><strong><MessageSquare size={15} />学习对话</strong>{item && <button className="learning-start-button" disabled={busy || control.busy || (!native)} onClick={start}><Sparkles size={13} />{busy ? '准备中' : item.missionId ? '连接本课' : '开始学习'}</button>}</header>
+          <header className="learning-panel-heading"><div className="learning-conversation-title"><strong>学习对话</strong><ConversationExpandButton region={side} /></div><div className="learning-conversation-actions">{item && <button className="learning-start-button" disabled={busy || control.busy || (!native)} onClick={start}><Sparkles size={13} />{busy ? '准备中' : item.missionId ? '连接本课' : '开始学习'}</button>}</div></header>
           {foreignConversation && <div className="learning-conversation-warning">当前是其他官方会话，未绑定到本课资源。<button onClick={() => setConversationId(item?.sessionId || '')}>返回本课</button></div>}
           {session && !bound && !foreignConversation && <p className="learning-conversation-warning">官方会话目录与记录不一致，请在会话中检查工作目录。</p>}
-          {availableConversation ? <EngineChat engine={engine} sessionId={conversationId} onSessionChange={setConversationId} /> : <div className="learning-empty learning-chat-empty"><MessageSquare size={25} /><strong>{item?.sessionId ? '等待本课官方会话连接' : '边看，边聊，边产出'}</strong><p>{!native ? '桌面程序会在此直接显示官方 DSH 对话。' : item ? '点击开始学习，将来源、笔记和资源目录交给 DSH。' : '先记录视频，再开始学习对话。'}</p>{item?.sessionId && engine.status !== 'running' && <small>请连接官方引擎后重试</small>}</div>}
+          {availableConversation ? <EngineChat engine={engine} sessionId={conversationId} onSessionChange={setConversationId} hideHeader /> : <div className="learning-empty learning-chat-empty"><MessageSquare size={25} /><strong>{item?.sessionId ? '等待本课官方会话连接' : '边看，边聊，边产出'}</strong><p>{!native ? '桌面程序会在此直接显示官方 DSH 对话。' : item ? '点击开始学习，将来源、笔记和资源目录交给 DSH。' : '先记录视频，再开始学习对话。'}</p>{item?.sessionId && engine.status !== 'running' && <small>请连接官方引擎后重试</small>}</div>}
         </section>
       </aside>
     </div>

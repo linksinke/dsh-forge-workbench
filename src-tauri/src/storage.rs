@@ -44,7 +44,7 @@ pub struct WorkspaceListing {
 
 impl Storage {
     pub fn open_portable(paths: &PortablePaths) -> Result<Self, String> {
-        let storage = Self::open(&paths.data_dir.join("app/workbench.sqlite"))?;
+        let storage = Self::open(&paths.database())?;
         let snapshot = storage.load()?;
         if let Some(state) = relocated_state(snapshot.state, &paths.root) {
             storage.save_snapshot(state, snapshot.revision, false)?;
@@ -122,6 +122,11 @@ impl Storage {
         if prepare_scene_directories {
             let previous_state: Value =
                 serde_json::from_str(&previous_payload).map_err(|e| e.to_string())?;
+            if state.pointer("/programWorkspace/directory") != previous_state.pointer("/programWorkspace/directory") {
+                if let Some(directory) = state.pointer("/programWorkspace/directory").and_then(Value::as_str) {
+                    crate::document_explorer::resolve_directory(directory)?;
+                }
+            }
             let previous_directories = scene_directories(&previous_state)?;
             for directory in scene_directories(&state)? {
                 // An unavailable existing scene must not prevent saving work in another scene.
@@ -182,7 +187,7 @@ impl Storage {
         let root = dunce::canonicalize(requested).map_err(|e| format!("工作目录不可用 {e}"))?;
         let mut allowed = self.scene_roots()?;
         allowed.push(paths.workspace_dir.clone());
-        allowed.push(paths.root.join("场景工作区"));
+        allowed.push(paths.scenes());
         if !root.is_dir() || !allowed.iter().any(|path| root.starts_with(path)) {
             return Err("仅允许读取程序工作区或已保存的场景目录".into());
         }
@@ -308,7 +313,12 @@ impl Storage {
     }
 
     pub(crate) fn scene_roots(&self) -> Result<Vec<PathBuf>, String> {
-        Ok(scene_directories(&self.load()?.state)?
+        let state = self.load()?.state;
+        let mut directories = scene_directories(&state)?;
+        if let Some(directory) = state.pointer("/programWorkspace/directory").and_then(Value::as_str) {
+            directories.push(PathBuf::from(directory));
+        }
+        Ok(directories
             .into_iter()
             .filter_map(|path| dunce::canonicalize(path).ok())
             .filter(|path| path.is_dir())
@@ -324,6 +334,16 @@ impl Storage {
             // 已由用户选择并保存的文档目录，不变更场景/引擎权限根。
             if let Ok(path) = crate::document_explorer::resolve_directory(value) {
                 if !roots.contains(&path) { roots.push(path); }
+            }
+        }
+        for directory in state.pointer("/workReports/records").and_then(Value::as_array).into_iter().flatten().filter_map(|record| record.get("directory").and_then(Value::as_str)) {
+            // Saved report destination survives choosing a different program workspace.
+            let folder = Path::new(directory);
+            let base = if folder.exists() { Some(folder) } else { folder.parent() };
+            if let Some(base) = base {
+                if let Ok(path) = crate::document_explorer::resolve_directory(&base.to_string_lossy()) {
+                    if !roots.contains(&path) { roots.push(path); }
+                }
             }
         }
         Ok(roots)
@@ -363,6 +383,20 @@ fn relocated_state(mut state: Value, root: &Path) -> Option<Value> {
         for value in directories.values_mut() {
             if let Some(path) = value.as_str().and_then(|path| relocated_path(Path::new(path), &previous_root, root)) {
                 *value = Value::String(path.to_string_lossy().into_owned());
+            }
+        }
+    }
+    if let Some(workspace) = state.get_mut("programWorkspace").and_then(Value::as_object_mut) {
+        if let Some(path) = workspace.get("directory").and_then(Value::as_str).and_then(|path| relocated_path(Path::new(path), &previous_root, root)) {
+            workspace.insert("directory".into(), Value::String(path.to_string_lossy().into_owned()));
+        }
+        workspace.remove("workspaceId");
+        workspace.remove("canonicalDirectory");
+    }
+    if let Some(records) = state.pointer_mut("/workReports/records").and_then(Value::as_array_mut) {
+        for record in records {
+            if let Some(path) = record.get("directory").and_then(Value::as_str).and_then(|path| relocated_path(Path::new(path), &previous_root, root)) {
+                record["directory"] = Value::String(path.to_string_lossy().into_owned());
             }
         }
     }

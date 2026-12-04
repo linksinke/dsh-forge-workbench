@@ -22,18 +22,34 @@ function fixture() {
 }
 const watch = '/qq watch --name "合成客户 A" --kind contact'
 
-test('command parser: aliases, quoted exact names, bounded strict schema', () => {
+test('创作指令沿用已保存场景并独立记账，不改变消息状态', async () => {
+  const f = fixture()
+  const calls: unknown[] = []
+  f.runtime.creative = async (...input) => { calls.push(input); return { id: input[2], state: 'accepted', stage: 'reserved' } }
+  const response = await executeCommand(parseCommand('/design submit --shape box --width 2 --color "#36a9c9"'), f.runtime, 'creative-1')
+  assert.match(response.summary, /查询实际进度/)
+  assert.deepEqual(calls, [['design.submit', { shape: 'box', width: '2', color: '#36a9c9' }, 'creative-1', f.data().sceneId]])
+  assert.deepEqual(f.calls, { save: 0, update: 0, poll: 0 })
+  assert.equal(f.data().commandJournal?.length || 0, 0)
+  f.runtime.native = false
+  await assert.rejects(executeCommand(parseCommand('/design status'), f.runtime, 'query'), /桌面程序/)
+  assert.throws(() => parseCommand('/design submit --script code'), /未知参数/)
+})
+
+test('命令解析支持别名与引号内精确名称，并严格校验参数结构和边界', () => {
   assert.deepEqual(parseCommand(watch), { commandId: 'message.watch', args: { channel: 'qq', name: '合成客户 A', kind: 'contact' } })
   assert.equal(parseCommand('/message alias add --channel wechat --target A --alias B').commandId, 'message.alias.add')
   for (const invalid of ['/shell exec --cmd whoami', '/qq pause --channel wechat', '/qq watch --name A --kind person', '/message start', '/qq pause --extra x', '/qq watch --name "A', '/qq pause\n/work status', '/qq pause ; whoami', '/message status --channel wechat --channel qq', '/qq watch --name " " --kind contact', '/message status --channel']) assert.throws(() => parseCommand(invalid), invalid)
   assert.equal(new Set(commands.map(c => c.id)).size, commands.length)
 })
-test('queries have no mutation, persistence, client poll or model dispatch', async () => {
+
+test('查询不修改数据、不持久化、不轮询客户端，也不调用模型', async () => {
   const f = fixture()
   for (const command of ['/command list', '/command history', '/work status', '/issue list', '/workspace diagnose', '/message status', '/message names', '/message inbox', '/message connectors']) assert.ok((await executeCommand(parseCommand(command), f.runtime, 'query')).summary)
   assert.deepEqual(f.calls, { save: 0, update: 0, poll: 0 })
 })
-test('save-before-effect, channel separation, duplicate ID suppression and collision', async () => {
+
+test('命令先保存再生效，渠道相互隔离，重复请求去重且拒绝编号冲突', async () => {
   const f = fixture()
   f.runtime.feeds.qq.updateConfig = next => { assert.equal(f.data().commandJournal?.[0].phase, 'prepared'); f.calls.update++; f.config.qq = next; return true }
   const request = parseCommand(watch)
@@ -45,12 +61,14 @@ test('save-before-effect, channel separation, duplicate ID suppression and colli
   await assert.rejects(executeCommand(parseCommand('/qq pause'), f.runtime, 'req1'), /内容已改变/)
   assert.ok(!JSON.stringify(f.data().commandJournal).includes('合成客户'))
 })
-test('persistence failure prevents any side effect', async () => {
+
+test('持久化失败时不执行任何副作用', async () => {
   const f = fixture(); f.runtime.persist = async () => { throw new Error('disk full') }
   await assert.rejects(executeCommand(parseCommand(watch), f.runtime, 'req2'), /disk full/)
   assert.equal(f.calls.update, 0)
 })
-test('post-effect save failure retains prepared receipt and never repeats', async () => {
+
+test('生效后保存失败仍保留准备态回执，重复请求不再次执行', async () => {
   const f = fixture(); const save = f.runtime.persist
   let n = 0
   f.runtime.persist = async change => { if (++n === 2) throw new Error('disk lost'); await save(change) }
@@ -59,13 +77,15 @@ test('post-effect save failure retains prepared receipt and never repeats', asyn
   const result = await executeCommand(parseCommand(watch), f.runtime, 'req3')
   assert.equal(result.receipt?.phase, 'prepared'); assert.equal(f.calls.update, 1)
 })
-test('update failure marked uncertain and not replayed', async () => {
+
+test('配置更新失败标为结果不确定，重复请求不重放', async () => {
   const f = fixture(); f.runtime.feeds.qq.updateConfig = () => { f.calls.update++; return false }
   await assert.rejects(executeCommand(parseCommand(watch), f.runtime, 'req4'), /未应用/)
   assert.equal(f.data().commandJournal?.[0].phase, 'uncertain')
   await executeCommand(parseCommand(watch), f.runtime, 'req4'); assert.equal(f.calls.update, 1)
 })
-test('workspace or concurrent config switch during save prevents dispatch', async () => {
+
+test('保存期间工作目录或并发配置变化时停止执行命令', async () => {
   for (const changeRoot of [true, false]) {
     const f = fixture(); const save = f.runtime.persist
     f.runtime.persist = async change => { await save(change); if (changeRoot) f.set({ ...f.data(), portableRoot: '/different' }); else f.config.qq = { ...f.config.qq, enabled: true } }
@@ -73,14 +93,16 @@ test('workspace or concurrent config switch during save prevents dispatch', asyn
     assert.equal(f.calls.update, 0)
   }
 })
-test('native detection rejects preview and start requires valid rules', async () => {
+
+test('原生检测拒绝预览环境，启动要求有效规则', async () => {
   const f = fixture(); f.runtime.native = false
   await assert.rejects(executeCommand(parseCommand('/qq detect'), f.runtime, 'read'), /预览/)
   await assert.rejects(executeCommand(parseCommand('/qq start'), f.runtime, 'start'), /原生/)
   f.runtime.native = true
   await executeCommand(parseCommand('/qq detect'), f.runtime, 'read'); assert.equal(f.calls.poll, 1)
 })
-test('command aliases and isolation use the shared exact-name service and survive journal reload', async () => {
+
+test('命令别名与隔离共用精确名称服务，回执账重载后仍保持有效', async () => {
   const f = fixture()
   await executeCommand(parseCommand(watch), f.runtime, 'watch')
   await executeCommand(parseCommand('/qq alias add --target "合成客户 A" --alias "新备注"'), f.runtime, 'alias')
@@ -92,13 +114,15 @@ test('command aliases and isolation use the shared exact-name service and surviv
   assert.equal(receipt.receipt?.phase, 'applied'); assert.equal(f.calls.update, before)
   assert.ok(!JSON.stringify(f.data().commandJournal).includes('新备注'))
 })
-test('concurrent same request dispatches once and keeps one receipt', async () => {
+
+test('同一请求并发提交只执行一次，并仅保留一条回执', async () => {
   const f = fixture()
   const outcomes = await Promise.allSettled([executeCommand(parseCommand(watch), f.runtime, 'same'), executeCommand(parseCommand(watch), f.runtime, 'same')])
   assert.equal(outcomes.filter(v => v.status === 'fulfilled').length, 1)
   assert.equal(f.calls.update, 1); assert.equal(f.data().commandJournal?.length, 1)
 })
-test('bounded receipts preserve unresolved entries; migration rejects corrupt state', async () => {
+
+test('回执数量有界且保留未核对记录，迁移拒绝损坏状态', async () => {
   const f = fixture(); await executeCommand(parseCommand(watch), f.runtime, 'seed')
   const seed = f.data().commandJournal![0]
   const pending = Array.from({ length: 300 }, (_, i) => ({ ...seed, requestId: `pending${i}`, phase: 'uncertain' as const }))

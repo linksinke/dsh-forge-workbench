@@ -7,7 +7,7 @@ export const researchRoles = [
   { id: 'coach', name: '学习教练', purpose: '整合已核验发现，设计学习路线和最小实践。' },
 ] as const
 export type ResearchRole = typeof researchRoles[number]['id']
-export const explorationConversationContract = '本会话是前沿探索研究主控：通过自然对话持续承接用户的方向、追问和学习进度，而不是每次让用户重新填写任务表。按需要协调前沿侦察、方案分析、质疑核验、学习教练；只有实际可用的原生子代理工具才用于派发，不伪造协作。每轮以用户当前问题为范围，优先可核验的新来源，区分事实、推测与未知；汇总值得学的内容、学习路线与最小实践，保留本会话的已知结论和未决项。不因一次研究结束自动无限开启新研究，也不擅自安装项目或修改工作台源码。'
+export const explorationConversationContract = '本会话是前沿探索研究主控：通过自然对话持续承接用户的行业、主题、方向、追问和学习进度，而不是每次让用户重新填写任务表。从一句话自动提炼研究范围，按检索来源→拆解结构→分析判断→应用验证推进。信息足够就开始，仅在关键歧义会影响结论时简短追问，不要求用户先录入主题、角色和研究计划。按需要协调前沿侦察、方案分析、质疑核验、学习教练；只有实际可用的原生子代理工具才用于派发，不伪造协作。每轮以用户当前问题为范围，优先可核验的一手来源，区分事实、推测与未知；汇总如何利用研究结果、学习路线与最小实践，保留本会话的已知结论和未决项。不因一次研究结束自动无限开启新研究，也不擅自安装项目或修改工作台源码。'
 export interface Exploration {
   id: string; title: string; question: string; sources: string
   horizon: '7' | '30' | '90'; depth: 'scan' | 'deep'; roles: ResearchRole[]
@@ -19,6 +19,20 @@ export const explorationSeeds = [
   { title: '个人知识与记忆', question: '寻找个人知识库、长期记忆与上下文管理的新方法，比较证据、成本和本地落地方式。' },
   { title: '多模态与创作', question: '研究语音、视频学习、文档与图稿生成的新工具，给出适合个人工作台的学习和实践路线。' },
 ]
+/** A first message is enough; optional settings never become required fields. */
+export function createExplorationDraft(input: { id: string; question: string; scene: Scene; at: string; previous?: Exploration; title?: string; sources?: string; horizon?: Exploration['horizon']; depth?: Exploration['depth']; roles?: ResearchRole[] }): Exploration {
+  const { previous, question, scene, at } = input
+  if (previous?.missionId) return previous
+  if (!question.trim()) throw new Error('说说你想了解的行业、事物或问题')
+  if ((input.title || '').length > 120 || question.length > 6000 || (input.sources || '').length > 6000) throw new Error('主题限120字，研究问题和来源线索各限6000字')
+  const record: Exploration = {
+    id: previous?.id || input.id, title: input.title?.trim() || question.trim().split('\n')[0].slice(0, 55), question: question.trim(),
+    sources: input.sources?.trim() || '', horizon: input.horizon || '30', depth: input.depth || 'scan', roles: input.roles || researchRoles.map(role => role.id),
+    sceneId: previous?.sceneId || scene.id, directory: previous?.directory || explorationDirectory(scene, input.id), createdAt: previous?.createdAt || at, updatedAt: at,
+  }
+  validateExplorations([record])
+  return record
+}
 export function explorationDirectory(scene: Scene, id: string) {
   if (!/^[a-zA-Z0-9_-]{1,100}$/.test(id)) throw new Error('探索目录标识无效')
   return `${scene.directory.replace(/[\\/]+$/, '')}\\前沿探索\\${id}`

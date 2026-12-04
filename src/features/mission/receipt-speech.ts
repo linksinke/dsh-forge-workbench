@@ -18,7 +18,7 @@ export function receiptSpeechText(state:AgentCenterState,receipts:AgentReceipt[]
   return [...groups.values()].map(group=>{
     const task=state.tasks.find(t=>t.missionId===group[0].missionId)
     const names=group.slice(0,4).map(r=>state.agents.find(a=>a.sessionId===r.sessionId)?.name.split('·').at(-1)||'工作节点').join('、')
-    const result=group[0].kind==='verified'?'产物已核验通过':task?'本轮执行已结束，产物待核验':'本轮回复已完成'
+    const result=group[0].kind==='failed'?'执行异常，请查看对话':group[0].kind==='waiting'?'等待你处理':group[0].kind==='verified'?'产物已核验通过':task?'本轮执行已结束，产物待核验':'本轮回复已完成'
     return `${task?`任务 ${task.code.split('-').at(-1)}，`:''}${names}${group.length>4?`等${group.length}个节点`:''}，${result}。`
   }).join(' ')
 }

@@ -5,7 +5,8 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { cacheRoot, evidenceRoot, nodeExecutable, releaseRoot } from './build-layout.mjs';
 
-const engine = join(releaseRoot, 'bundled-runtime', 'engine');
+const { layout } = await import('../integrations/portable-layout.mjs');
+const engine = layout(releaseRoot).path('engine');
 const testRoot = join(cacheRoot, 'engine-model-test');
 const node = nodeExecutable;
 const require = createRequire(join(engine, 'package.json'));

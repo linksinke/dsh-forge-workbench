@@ -1,11 +1,16 @@
 mod account_balance;
 mod ai_browser;
 mod browser;
+mod creative;
+mod local_mcp;
 mod document_explorer;
+mod knowledge_archive;
 mod engine;
+mod factory_presets;
 mod engine_ui;
 mod learning_browser;
 mod logging;
+mod native_host;
 mod portable;
 mod process_owner;
 mod runtime_metrics;
@@ -19,7 +24,7 @@ use account_balance::{account_balance, open_account_usage, AccountBalance};
 use ai_browser::{ai_browser_open, ai_browser_sync, AiBrowser};
 use document_explorer::{document_directory_entries, select_document_directory};
 use engine::Engine;
-use engine_ui::{engine_open_ui, engine_ui_insert_text, engine_ui_sync, EngineUi};
+use engine_ui::{engine_open_ui, engine_ui_insert_text, engine_ui_speech, engine_ui_sync, EngineUi};
 use learning_browser::{learning_browser_sync, LearningBrowser};
 use logging::{safe_error_type, LogPolicyUpdate, LogService, LogStatus};
 use portable::PortablePaths;
@@ -44,12 +49,20 @@ struct Workbench {
 }
 
 #[tauri::command]
+fn factory_preset_context(workbench: State<'_, Workbench>) -> Result<Value, String> {
+    factory_presets::prepare(&workbench.paths)
+}
+
+#[tauri::command]
 async fn bootstrap(workbench: State<'_, Workbench>) -> Result<Value, String> {
     let snapshot = workbench.storage.load()?;
     Ok(json!({
         "root": workbench.paths.root,
         "dataDir": workbench.paths.data_dir,
-        "workspaceDir": workbench.paths.workspace_dir,
+        "workspaceDir": snapshot.state.pointer("/programWorkspace/directory").and_then(Value::as_str).map(std::path::PathBuf::from).unwrap_or_else(|| workbench.paths.workspace_dir.clone()),
+        "defaultWorkspaceDir": workbench.paths.workspace_dir,
+        "sceneWorkspacesDir": workbench.paths.scenes(),
+        "layoutVersion": workbench.paths.layout_version,
         "engineHome": workbench.paths.engine_home,
         "version": env!("CARGO_PKG_VERSION"),
         "state": snapshot.state,
@@ -117,6 +130,11 @@ async fn engine_start(workbench: State<'_, Workbench>) -> Result<Value, String> 
     let started = Instant::now();
     let result = workbench.engine.start().await;
     let mut attrs = BTreeMap::from([("startup_mode", Value::String("bundled".into()))]);
+    let status = workbench.engine.status().await;
+    for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs")] {
+        if let Some(value) = status.get(field).filter(|value| value.is_u64()) { attrs.insert(key, value.clone()); }
+    }
+    if let Some(stage) = status.get("startupStage") { attrs.insert("startup_stage", stage.clone()); }
     if let Err(error) = &result {
         attrs.insert("error_type", Value::String(safe_error_type(error).into()));
     }
@@ -262,11 +280,11 @@ async fn diagnostics(workbench: State<'_, Workbench>) -> Result<Value, String> {
     Ok(json!({
         "appVersion": env!("CARGO_PKG_VERSION"), "platform": std::env::consts::OS,
         "architecture": std::env::consts::ARCH, "portableRoot": workbench.paths.root,
-        "database": workbench.paths.data_dir.join("app/workbench.sqlite"),
+        "database": workbench.paths.database(),
         "stateRevision": snapshot.revision,
         "engine": workbench.engine.status().await,
         "browser": {"provider":"moli","installed":browser::moli_binary(&workbench.paths).is_some(),"capabilities":["fetch-markdown"],"maxParallel":2},
-        "dataDirectories": {"webview":workbench.paths.data_dir.join("webview"),"temporary":workbench.paths.data_dir.join("tmp"),"engine":workbench.paths.engine_home}
+        "dataDirectories": {"webview":workbench.paths.component("webview"),"temporary":workbench.paths.data_dir.join("tmp"),"engine":workbench.paths.engine_home}
     }))
 }
 
@@ -283,7 +301,7 @@ pub fn run() {
         Some(launched.elapsed().as_millis() as u64),
         BTreeMap::from([("launch_kind", Value::String("desktop".into()))]),
     );
-    let webview_directory = paths.data_dir.join("webview");
+    let webview_directory = paths.component("webview");
     let app = tauri::Builder::default()
         .manage(Workbench {
             paths,
@@ -301,12 +319,17 @@ pub fn run() {
         .manage(AccountBalance::default())
         .manage(WechatWatch::default())
         .invoke_handler(tauri::generate_handler![
+            creative::creative_command,
+            creative::creative_workspace,
+            local_mcp::local_mcp_control,
             bootstrap,
+            factory_preset_context,
             save_state,
             read_document,
             workspace_files,
             document_directory_entries,
             select_document_directory,
+            knowledge_archive::knowledge_archive,
             write_document,
             verify_artifacts,
             engine_start,
@@ -314,6 +337,7 @@ pub fn run() {
             engine_status,
             engine_open_ui,
             engine_ui_insert_text,
+            engine_ui_speech,
             engine_ui_sync,
             speech_recognize,
             speech_cancel,
@@ -335,6 +359,21 @@ pub fn run() {
             wechat_watch_poll,
         ])
         .setup(move |app| {
+            // Start in parallel with WebView initialization, before React bootstrap.
+            let warm_engine = app.state::<Workbench>().engine.clone();
+            let warm_logs = app.state::<Workbench>().logs.clone();
+            tauri::async_runtime::spawn(async move {
+                let started = Instant::now();
+                let result = warm_engine.start().await;
+                let status = warm_engine.status().await;
+                let mut attrs = BTreeMap::from([("startup_mode", Value::String("native_prewarm".into()))]);
+                for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs"), ("startup_stage", "startupStage")] {
+                    if let Some(value) = status.get(field).filter(|value| !value.is_null()) { attrs.insert(key, value.clone()); }
+                }
+                if let Err(error) = &result { attrs.insert("error_type", Value::String(safe_error_type(error).into())); }
+                warm_logs.record(if result.is_ok() { "workbench.engine.start.completed" } else { "workbench.engine.start.failed" },
+                    if result.is_ok() { "success" } else { "failed" }, Some(started.elapsed().as_millis() as u64), attrs);
+            });
             let window_icon = Image::from_bytes(include_bytes!("../icons/icon.ico")).ok();
 
             let mut builder = tauri::WebviewWindowBuilder::new(
@@ -352,7 +391,19 @@ pub fn run() {
                 builder = builder.icon(icon)?;
             }
 
-            builder.build()?;
+            let main_window = builder.build()?;
+            let layout_events = app.handle().clone();
+            main_window.on_window_event(move |event| {
+                if matches!(event,
+                    tauri::WindowEvent::Moved(_)
+                    | tauri::WindowEvent::Resized(_)
+                    | tauri::WindowEvent::ScaleFactorChanged { .. }
+                    | tauri::WindowEvent::Focused(true)
+                ) {
+                    // DOM ResizeObserver cannot observe a move with unchanged CSS dimensions.
+                    let _ = layout_events.emit_to("main", "forge:native-window-layout", ());
+                }
+            });
 
             let show_item = MenuItem::with_id(app, "show", "显示", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;

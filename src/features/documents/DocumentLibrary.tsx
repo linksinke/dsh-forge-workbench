@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { call, native } from '@/lib/native'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
 import type { AppData } from '@/model'
+import { programDirectory } from '../mission/program-workspace'
 import { appendFileEntries, reloadDirectoryEntries, type DirectoryListing, type ReadFile } from './document-library-model'
 
 export interface DocumentFilesApi {
@@ -23,7 +24,7 @@ interface Options { data: AppData; active: boolean; persist: (change: Change) =>
 
 function useLibrary({ data, active, persist, report, api = nativeDocumentFiles }: Omit<Options, 'children'>) {
   const scene = data.scenes.find(value => value.id === data.sceneId) || data.scenes[0]
-  const [directory, setDirectory] = useState(data.documentDirectories?.[scene.id] || scene.directory)
+  const [directory, setDirectory] = useState(data.documentDirectories?.[scene.id] || programDirectory(data))
   const [folderMode, setFolderMode] = useState(Boolean(data.documentDirectories?.[scene.id]))
   const [listing, setListing] = useState<DirectoryListing>()
   const currentListing = useRef(listing)
@@ -37,7 +38,7 @@ function useLibrary({ data, active, persist, report, api = nativeDocumentFiles }
   const moreLock = useRef(false)
   const currentScene = useRef(scene.id)
   currentScene.current = scene.id
-  useEffect(() => { setDirectory(data.documentDirectories?.[scene.id] || scene.directory); setFolderMode(Boolean(data.documentDirectories?.[scene.id])); setListing(undefined) }, [scene.id])
+  useEffect(() => { setDirectory(data.documentDirectories?.[scene.id] || programDirectory(data)); setFolderMode(Boolean(data.documentDirectories?.[scene.id])); setListing(undefined) }, [scene.id, data.programWorkspace?.directory])
   const refresh = useCallback(() => setRevision(value => value + 1), [])
   useViewportRefresh(refresh)
   useEffect(() => {

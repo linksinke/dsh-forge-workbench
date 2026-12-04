@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { hydrate, initialData, normalizeNavigationOrder } from '../src/model/index.ts'
-import { explorationDirectory, explorationPrompt, prepareExplorationRun, validateExplorations, type Exploration } from '../src/features/exploration/exploration.ts'
+import { createExplorationDraft, explorationConversationContract, explorationDirectory, explorationPrompt, prepareExplorationRun, validateExplorations, type Exploration } from '../src/features/exploration/exploration.ts'
 import { routeMission } from '../src/features/mission/mission-routing.ts'
 import { workingNavigationPages } from '../src/app/layout/navigation.ts'
 import { missionPrompt } from '../src/features/mission/missions.ts'
@@ -12,7 +12,25 @@ function fixture() {
   data.explorations = [item]
   return { data, item }
 }
-test('old snapshots gain exploration records/navigation, portable root rebase keeps external directories', () => {
+test('一句开场自动提炼标题、默认分工与目录，已有草稿和运行身份保持', () => {
+  const { data, item } = fixture(), scene = data.scenes[0]
+  const draft = createExplorationDraft({ id: 'industry-1', question: '  研究养老行业\n拆解机会和风险  ', scene, at: item.createdAt })
+  assert.equal(draft.title, '研究养老行业')
+  assert.equal(draft.question, '研究养老行业\n拆解机会和风险')
+  assert.equal(draft.sources, '')
+  assert.deepEqual(draft.roles, ['scout','analyst','critic','coach'])
+  assert.equal(draft.directory, explorationDirectory(scene, 'industry-1'))
+  const edited = createExplorationDraft({ id: item.id, question: '新的追问', scene, at: '2026-12-04T00:00:00Z', previous: item })
+  assert.equal(edited.directory, item.directory)
+  assert.equal(edited.sceneId, item.sceneId)
+  assert.equal(edited.createdAt, item.createdAt)
+  const running = { ...item, missionId: 'm', sessionId: 's' }
+  assert.equal(createExplorationDraft({ id: 'unused', question: '不能覆盖绑定', scene, at: item.createdAt, previous: running }), running)
+  assert.throws(() => createExplorationDraft({ id: 'empty', question: '  ', scene, at: item.createdAt }), /说说/)
+  assert.throws(() => createExplorationDraft({ id: 'long', question: '问'.repeat(6001), scene, at: item.createdAt }), /6000/)
+  for (const phrase of ['行业','检索来源→拆解结构→分析判断→应用验证','关键歧义','不伪造协作']) assert.ok(explorationConversationContract.includes(phrase))
+})
+test('旧快照补齐探索记录与导航，便携根目录迁移保留外部目录', () => {
   const { data } = fixture(), original = initialData('D:\\Forge')
   delete original.explorations
   assert.deepEqual(hydrate(original, 'D:\\Forge').explorations, [])
@@ -22,7 +40,7 @@ test('old snapshots gain exploration records/navigation, portable root rebase ke
   data.explorations![0].directory = 'Z:\\研究目录'
   assert.equal(hydrate(data, 'E:\\Portable').explorations![0].directory, 'Z:\\研究目录')
 })
-test('research mission/session/request are reserved together and retry does not create a second run', () => {
+test('研究目标、会话与请求一并预留，重试不创建第二次运行', () => {
   const { data } = fixture()
   const first = prepareExplorationRun(data,'research-1',{mission:'m',session:'s',request:'r'},'2026-12-03T00:00:00Z')
   assert.equal(data.missions.length,0)
@@ -32,14 +50,14 @@ test('research mission/session/request are reserved together and retry does not 
   assert.equal(again.data,first.data); assert.equal(again.mission.requestId,'r'); assert.equal(again.data.missions.length,1)
   assert.throws(()=>prepareExplorationRun({...first.data,missions:[]},'research-1',{mission:'m2',session:'s2',request:'r2'},''),/绑定不一致/)
 })
-test('invalid roles, broken bindings and escaping directory ids are rejected', () => {
+test('拒绝无效角色、损坏的绑定与越界目录标识', () => {
   const { data, item } = fixture()
   for(const roles of [['scout'],['scout','scout'],['scout','invented']]) assert.throws(()=>validateExplorations([{...item,roles}]),/数据损坏/)
   assert.throws(()=>validateExplorations([{...item,missionId:'m'}]),/数据损坏/)
   assert.throws(()=>explorationDirectory(data.scenes[0],'../../other'),/无效/)
   assert.throws(()=>validateExplorations([item,item]),/数据损坏/)
 })
-test('research contract requests real delegation, evidence, learning output and bounded non-invasive experiments', () => {
+test('研究约定要求真实协作、来源证据、学习产出及有界非侵入实验', () => {
   const { item, data } = fixture(), prompt = explorationPrompt(item,'2026-12-02T23:00:00Z')
   for(const word of ['2026年12月3日','最近30天','同时最多3个','不伪造协作','来源证据.md','学习路线.md','最小实验.md','协作记录.md','不自动安装']) assert.ok(prompt.includes(word),word)
   assert.equal(routeMission(data,'前沿探索一些新的Agent方案','auto').mode,'exploration')

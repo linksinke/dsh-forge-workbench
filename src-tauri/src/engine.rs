@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tokio::io::{AsyncBufReadExt, BufReader};
-use tokio::sync::{mpsc, oneshot, Mutex};
+use tokio::sync::{mpsc, oneshot, watch, Mutex};
 use tokio_tungstenite::tungstenite::{client::IntoClientRequest, Message};
 use url::Url;
 
@@ -40,6 +40,8 @@ const RPC_METHODS: &[&str] = &[
     "settings/update",
     "settings/replace",
     "settings/mutate",
+    "schedule/catalog",
+    "schedule/create",
     "credentials/describe",
     "credentials/set",
     "credentials/unset",
@@ -96,6 +98,9 @@ struct Subscription {
 
 #[derive(Default)]
 struct EngineInner {
+    startup_ready: Option<oneshot::Receiver<(String, String)>>,
+    address_ready_ms: Option<u64>,
+    auth_ready_ms: Option<u64>,
     child: Option<tokio::process::Child>,
     owner: Option<ProcessOwner>,
     origin: Option<String>,
@@ -115,6 +120,7 @@ struct EngineInner {
 
 #[derive(Clone)]
 pub struct Engine {
+    stop_signal: watch::Sender<u64>,
     inner: Arc<Mutex<EngineInner>>,
     lifecycle: Arc<Mutex<()>>,
     client: reqwest::Client,
@@ -130,6 +136,7 @@ impl Engine {
             .build()
             .map_err(|e| e.to_string())?;
         Ok(Self {
+            stop_signal: watch::channel(0).0,
             inner: Arc::new(Mutex::new(EngineInner::default())),
             lifecycle: Arc::new(Mutex::new(())),
             client,
@@ -145,6 +152,9 @@ impl Engine {
             .and_then(|child| child.try_wait().ok().flatten());
         if let Some(exit) = exited {
             inner.child = None;
+            inner.startup_ready = None;
+            inner.origin = None;
+            inner.launch_token = None;
             inner.owner = None;
             inner.sender = None;
             inner.cookie = None;
@@ -172,6 +182,8 @@ impl Engine {
             "startupStage": inner.startup_stage,
             "startupElapsedMs": startup_elapsed_ms,
             "lastStartupMs": inner.last_startup_ms,
+            "addressReadyMs": inner.address_ready_ms,
+            "authReadyMs": inner.auth_ready_ms,
             "version": "0.2.3-alpha.3",
             "nodeReady": self.paths.node().is_file(),
             "engineReady": self.paths.engine_entry().is_file()
@@ -179,9 +191,13 @@ impl Engine {
     }
 
     pub async fn start(&self) -> Result<Value, String> {
+        let joined_start = self.inner.lock().await.starting;
         let _lifecycle = self.lifecycle.lock().await;
         if self.status().await["connected"] == true {
             return Ok(self.status().await);
+        }
+        if joined_start {
+            return Err(self.inner.lock().await.last_error.clone().unwrap_or_else(|| "引擎启动尚未完成，请重试连接".into()));
         }
         {
             let mut inner = self.inner.lock().await;
@@ -190,7 +206,11 @@ impl Engine {
             inner.startup_stage = Some("正在检查便携运行时".into());
             inner.last_error = None;
         }
-        let result = self.start_inner().await;
+        let mut stop_signal = self.stop_signal.subscribe();
+        let result = tokio::select! {
+            result = self.start_inner() => result,
+            _ = stop_signal.changed() => Err("引擎启动已取消".into()),
+        };
         {
             let mut inner = self.inner.lock().await;
             inner.starting = false;
@@ -201,7 +221,7 @@ impl Engine {
             inner.startup_stage = Some(if result.is_ok() {
                 "引擎已连接".into()
             } else {
-                "引擎启动失败".into()
+                format!("{}：启动失败", inner.startup_stage.as_deref().unwrap_or("引擎"))
             });
             if let Err(error) = &result {
                 inner.last_error = Some(error.clone());
@@ -216,6 +236,7 @@ impl Engine {
         if needs_spawn {
             self.spawn_host().await?;
         }
+        self.wait_host().await?;
         self.connect_peer().await
     }
 
@@ -228,10 +249,10 @@ impl Engine {
 
     async fn spawn_host(&self) -> Result<(), String> {
         if !self.paths.node().is_file() {
-            return Err("缺少便携 Node，请检查 bundled-runtime/node/node.exe".into());
+            return Err("缺少便携 Node，请检查发行清单中的 Node 组件".into());
         }
         if !self.paths.engine_entry().is_file() {
-            return Err("缺少官方 Harness 运行时，请检查 bundled-runtime/engine".into());
+            return Err("缺少官方 Harness 运行时，请检查发行清单中的引擎组件".into());
         }
         // 场景目录已通过 workspace/create 注册。默认补丁只影响首次空账户，
         // 但会让当前固定版本在启动时重复扫描插件，因此不再放在热路径中。
@@ -247,9 +268,12 @@ impl Engine {
         self.set_startup_stage("正在启动官方引擎进程").await;
         let mut command = tokio::process::Command::new(self.paths.node());
         command
-            .arg(self.paths.engine_entry())
+            .arg(crate::factory_presets::launcher(&self.paths)?)
             .args(web_arguments(&patches))
+            .env("DSH_FORGE_ROOT", &self.paths.root)
             .env("DSH_HOME", &self.paths.engine_home)
+            .env("DSH_FORGE_SKILL_PROVIDER", self.paths.component("engine").join("node_modules/@deepseek-ai/dsh-skill-filesystem/lib/index.js"))
+            .env("DSH_FORGE_REPORT_SKILLS", crate::factory_presets::bundle_path(&self.paths).join("skills"))
             .env("NO_COLOR", "1")
             .current_dir(&self.paths.workspace_dir)
             .stdin(Stdio::null())
@@ -287,19 +311,34 @@ impl Engine {
             let mut inner = self.inner.lock().await;
             inner.child = Some(child);
             inner.owner = Some(owner);
+            inner.startup_ready = Some(ready_receiver);
+            inner.address_ready_ms = None;
+            inner.auth_ready_ms = None;
             inner.last_error = None;
         }
+        Ok(())
+    }
+
+    async fn wait_host(&self) -> Result<(), String> {
+        let mut receiver = {
+            let mut inner = self.inner.lock().await;
+            if inner.origin.is_some() && inner.launch_token.is_some() { return Ok(()); }
+            inner.startup_ready.take().ok_or("引擎启动地址通道不可用，请重新启动引擎")?
+        };
         self.set_startup_stage("正在等待引擎发布本机地址").await;
-        match tokio::time::timeout(Duration::from_secs(40), ready_receiver).await {
+        match tokio::time::timeout(Duration::from_secs(120), &mut receiver).await {
             Ok(Ok((origin, token))) => {
                 let mut inner = self.inner.lock().await;
                 inner.origin = Some(origin);
                 inner.launch_token = Some(token);
+                inner.address_ready_ms = inner.startup_started_at.map(|at| at.elapsed().as_millis() as u64);
                 Ok(())
             }
-            _ => {
-                self.stop_inner().await;
-                Err("引擎未在 40 秒内发布启动地址，请查看 data/engine/logs 中的官方启动报告".into())
+            Ok(Err(_)) => Err("引擎在发布地址前退出，请查看日志与存储中的启动诊断".into()),
+            Err(_) => {
+                // Keep the owned process and address channel alive: retry attaches to this launch.
+                self.inner.lock().await.startup_ready = Some(receiver);
+                Err("引擎冷启动等待超时（120 秒），已保留启动进程；点击启动继续连接，可在日志与存储查看诊断".into())
             }
         }
     }
@@ -338,6 +377,10 @@ impl Engine {
             .join("; ");
         if cookie.is_empty() {
             return Err("引擎认证未返回 peer cookie".into());
+        }
+        {
+            let mut inner = self.inner.lock().await;
+            inner.auth_ready_ms = inner.startup_started_at.map(|at| at.elapsed().as_millis() as u64);
         }
         let location = response
             .headers()
@@ -721,6 +764,8 @@ impl Engine {
     }
 
     pub async fn stop(&self) -> Result<Value, String> {
+        // Wake cold-start/auth waits before acquiring their lifecycle lock.
+        self.stop_signal.send_modify(|generation| *generation = generation.wrapping_add(1));
         let _lifecycle = self.lifecycle.lock().await;
         self.stop_inner().await;
         Ok(self.status().await)
@@ -733,6 +778,7 @@ impl Engine {
         inner.cookie = None;
         inner.origin = None;
         inner.launch_token = None;
+        inner.startup_ready = None;
         inner.events_ready = None;
         inner.pending_events.clear();
         inner.subscriptions.clear();
