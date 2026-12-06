@@ -1,5 +1,5 @@
 import { useContext, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ChevronRight, FileText, Folder, FolderOpen, RefreshCw, X } from 'lucide-react'
+import { ArrowUp, ChevronRight, Copy, FileText, Folder, FolderOpen, RefreshCw, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { EngineChat, EngineUiBlockedContext } from '@/features/chat/EngineChat'
@@ -11,8 +11,9 @@ import { paneExtent } from '@/features/mission/brain-layout'
 import { usePaneSize } from '@/features/mission/useBrainLayout'
 import { programDirectory } from '@/features/mission/program-workspace'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
-import { rpc } from '@/lib/native'
+import { call, rpc } from '@/lib/native'
 import { activeWorkbenchChat } from '@/features/chat/workbench-workspaces'
+import { parentDirectory } from '@/features/files/file-paths'
 import type { AppData, EngineStatus } from '@/model'
 import './review-workspace.css'
 
@@ -52,10 +53,12 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
   const actualDirectory = resolvedDirectory?.sessionId === effectiveSession ? resolvedDirectory.directory : undefined
   const root = actualDirectory || binding?.canonicalDirectory || binding?.directory || programDirectory(data)
   const rootAvailable = !effectiveSession || Boolean(actualDirectory || binding)
+  const [treeRoot, setTreeRoot] = useState(root)
   const generation = useRef(0)
   const readSequence = useRef(0)
   const loads = useRef(new Set<string>())
   const parentBlocked = useContext(EngineUiBlockedContext)
+  useEffect(() => { setTreeRoot(root) }, [root])
   useEffect(() => {
     let active = true
     setResolvedDirectory(undefined); setDirectoryError('')
@@ -104,17 +107,24 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
     loads.current.clear()
     setPending([])
     setNodes({})
-    void loadDirectory(root)
+    void loadDirectory(treeRoot)
   }
   useEffect(() => {
     generation.current++
     readSequence.current++
     loads.current.clear()
-    setNodes({}); setPending([]); setExpanded([root]); setOpened([]); setReading(''); setError('')
-    void loadDirectory(root)
+    setNodes({}); setPending([]); setExpanded([treeRoot]); setOpened([]); setReading(''); setError('')
+    void loadDirectory(treeRoot)
     return () => { generation.current++; readSequence.current++ }
-  }, [root, data.sceneId, rootAvailable])
+  }, [treeRoot, data.sceneId, rootAvailable])
   useViewportRefresh(refresh)
+  function copyPath(path: string) {
+    if (!navigator.clipboard?.writeText) { report('当前环境不支持剪贴板，请手动复制路径'); return }
+    void navigator.clipboard.writeText(path).then(() => report(`已复制路径：${path}`)).catch(reason => report(`复制路径失败：${String(reason)}`))
+  }
+  function openLocal(path: string) {
+    void call('open_path', { path }).catch(reason => report(`打开本地失败：${String(reason)}`))
+  }
   function pin(file: PreviewFile) {
     readSequence.current++
     setReading('')
@@ -153,23 +163,17 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
       <section className="review-preview-pane" aria-label="文件预览区域">
         <header className="review-pane-heading"><div className="review-view-tabs" role="tablist" aria-label="复盘工作区视图"><button role="tab" aria-selected={view === 'files'} onClick={() => setView('files')}>文件预览 <small>{previews.length}</small></button><button role="tab" aria-selected={view === 'records'} onClick={() => setView('records')}>复盘记录 <small>{data.reviews.length}</small></button></div></header>
         <div className="review-files-canvas" hidden={view !== 'files'}>
-          {previews.length ? previews.map(file => <section className="review-file-preview" key={file.id} aria-label={`预览 ${file.title}`}><header><FileText size={14} /><strong title={file.title}>{file.title}</strong><button className="icon-button" aria-label={`关闭预览 ${file.title}`} onClick={() => setOpened(value => value.filter(item => item.id !== file.id))}><X size={13} /></button></header><div className="review-preview-body">{isMarkdownFile(file.path) ? <article className="markdown-preview"><ReactMarkdown remarkPlugins={[remarkGfm]}>{file.body || '*文件内容为空*'}</ReactMarkdown></article> : <pre>{file.body}</pre>}</div></section>) : <div className="review-preview-empty"><FileText size={30} /><strong>把文件放在这里，一起看</strong><p>从右侧目录点选文件，每份文件会在独立区域展开。</p><span>复盘、方法和下一步，可以并排对照。</span></div>}
+          {previews.length ? previews.map(file => <section className="review-file-preview" key={file.id} aria-label={`预览 ${file.title}`}><header><FileText size={14} /><strong title={file.title}>{file.title}</strong>{file.path && <button className="icon-button" title="复制文件路径" aria-label={`复制 ${file.title} 的路径`} onClick={() => copyPath(file.path!)}><Copy size={13} /></button>}{file.path && <button className="icon-button" title="打开所在目录" aria-label={`打开 ${file.title} 所在目录`} onClick={() => openLocal(parentDirectory(file.path!))}><FolderOpen size={13} /></button>}<button className="icon-button" aria-label={`关闭预览 ${file.title}`} onClick={() => setOpened(value => value.filter(item => item.id !== file.id))}><X size={13} /></button></header><div className="review-preview-body">{isMarkdownFile(file.path) ? <article className="markdown-preview"><ReactMarkdown remarkPlugins={[remarkGfm]}>{file.body || '*文件内容为空*'}</ReactMarkdown></article> : <pre>{file.body}</pre>}</div></section>) : <div className="review-preview-empty"><FileText size={30} /><strong>把文件放在这里，一起看</strong><p>从右侧目录点选文件，每份文件会在独立区域展开。</p><span>复盘、方法和下一步，可以并排对照。</span></div>}
         </div>
         <div className="review-records-pane" hidden={view !== 'records'}>{records}</div>
       </section>
       <PaneDivider label="调整文件预览与右侧面板宽度" orientation="vertical" value={width.value} min={width.min} max={width.max} direction={-1} onChange={setSideWidth} onActiveChange={setResizing} />
       <aside className="review-resource-side" ref={side}>
-        <section className="review-resource-tree" aria-label="文件资源目录"><header className="review-pane-heading"><strong>文件资源</strong><button className="icon-button" aria-label="刷新复盘文件目录" disabled={pending.includes(root)} onClick={refresh}><RefreshCw size={14} /></button></header><div className="review-tree-scroll">
-          <div className="review-tree-group"><FolderOpen size={14} /><span title={root}>工作目录</span></div>
+        <section className="review-resource-tree" aria-label="文件资源目录"><header className="review-pane-heading"><strong>文件资源</strong><div className="review-tree-actions"><button className="icon-button" aria-label="上一级目录" title="上一级目录" disabled={!nativeDocumentFiles.available || treeRoot === parentDirectory(treeRoot)} onClick={() => setTreeRoot(parentDirectory(treeRoot))}><ArrowUp size={14} /></button><button className="icon-button" aria-label="复制当前目录路径" title="复制当前目录路径" onClick={() => copyPath(treeRoot)}><Copy size={14} /></button><button className="icon-button" aria-label="在资源管理器中打开当前目录" title="在资源管理器中打开当前目录" onClick={() => openLocal(treeRoot)}><FolderOpen size={14} /></button><button className="icon-button" aria-label="刷新复盘文件目录" disabled={pending.includes(treeRoot)} onClick={refresh}><RefreshCw size={14} /></button></div></header><div className="review-tree-path" title={treeRoot}>{treeRoot}</div><div className="review-tree-scroll">
+          <div className="review-tree-group"><FolderOpen size={14} /><span title={treeRoot}>工作目录</span></div>
           {directoryError && <p className="review-tree-note" role="status">{directoryError}</p>}
-          {nativeDocumentFiles.available ? rootAvailable ? renderDirectory(root) : <p className="review-tree-note">等待核对当前会话的实际工作目录。</p> : <p className="review-tree-note">桌面程序中可展开实际工作目录。</p>}
+          {nativeDocumentFiles.available ? rootAvailable ? renderDirectory(treeRoot) : <p className="review-tree-note">等待核对当前会话的实际工作目录。</p> : <p className="review-tree-note">桌面程序中可展开实际工作目录。</p>}
           {error && <p className="review-tree-error" role="alert">{error}<button onClick={refresh}>重试</button></p>}
-          <div className="review-tree-group"><Folder size={14} /><span>当前场景文档</span><small>{documents.length}</small></div>
-          {documents.map(file => <button className={`review-file-row ${opened.some(item => item.id === `document:${file.id}`) ? 'selected' : ''}`} key={file.id} onClick={() => pin({ id: `document:${file.id}`, title: file.title, body: file.body, path: file.exportedPath })}><FileText size={14} /><span>{file.title}</span></button>)}
-          {!documents.length && <p className="review-tree-note">暂无文档</p>}
-          <div className="review-tree-group"><Folder size={14} /><span>复盘记录</span><small>{data.reviews.length}</small></div>
-          {data.reviews.map(review => <button className={`review-file-row ${opened.some(item => item.id === `review:${review.id}`) ? 'selected' : ''}`} key={review.id} onClick={() => pin(reviewFile(review))}><FileText size={14} /><span>{review.title}.md</span></button>)}
-          {!data.reviews.length && <p className="review-tree-note">暂无复盘记录，可在下方对话中让 AI 进行复盘。</p>}
         </div></section>
         <PaneDivider label="调整文件目录与对话高度" orientation="horizontal" value={height.value} min={height.min} max={height.max} onChange={setTreeHeight} onActiveChange={setResizing} />
         <section className="review-conversation" aria-label="复盘对话"><header className="review-pane-heading"><div><strong>自我复盘</strong><ConversationExpandButton region={side} /></div></header><div className="review-chat-body"><EngineChat scope="review" engine={engine} sessionId={sessionId} onSessionChange={onSessionChange} /></div></section>

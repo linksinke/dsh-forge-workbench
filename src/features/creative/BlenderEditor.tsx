@@ -1,11 +1,14 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { call, native } from '@/lib/native'
 import { creativeMessage, isActiveJob, jobStates, type Job, type Recipe, type Work } from './creative-service'
+
+const SceneViewport = lazy(() => import('./SceneViewport').then(module => ({ default: module.SceneViewport })))
 
 export function BlenderEditor({ work, sceneId, onChange, onPrepare, onSettings, onError }: { work: Work; sceneId: string; onChange: (recipe: Recipe) => void; onPrepare: (jobId: string, recipe: Recipe) => Promise<void>; onSettings: () => void; onError: (error: string) => void }) {
   const [jobs, setJobs] = useState<Job[]>([]), [selected, setSelected] = useState(''), [next, setNext] = useState<string | null>(null)
   const [status, setStatus] = useState<{ configured: boolean; enabled: boolean; lockHeld: boolean }>()
   const [preview, setPreview] = useState(''), [busy, setBusy] = useState(false), [scale, setScale] = useState(1), [path, setPath] = useState('')
+  const [mode, setMode] = useState<'view' | 'still'>('view'), [glb, setGlb] = useState<string>()
   const alive = useRef(true), loading = useRef(false), selectedRef = useRef('')
   selectedRef.current = selected
   const spec = work.draft as Recipe
@@ -42,6 +45,17 @@ export function BlenderEditor({ work, sceneId, onChange, onPrepare, onSettings, 
     if (job?.state === 'completed') void call<{ image: string }>('creative_command', { action: 'preview', input: { job: job.id }, sceneId, expectedDirectory: work.workspace }).then(value => { if (active) setPreview(value.image) }).catch(error => { if (active) onError(creativeMessage(error)) })
     return () => { active = false }
   }, [job?.id, job?.state])
+  // 配方作业的 GLB 在作业产物目录：由原生侧按作业记录校验后读取，页面只拿 base64。
+  useEffect(() => {
+    let active = true
+    setGlb(undefined)
+    if (job?.state === 'completed' && native) {
+      void call<{ data: string }>('creative_artifact', { job: job.id })
+        .then(value => { if (active) setGlb(value.data) })
+        .catch(() => { if (active) setGlb(undefined) })
+    }
+    return () => { active = false }
+  }, [job?.id, job?.state])
   async function generate(retry = false) {
     if (busy) return
     setBusy(true)
@@ -73,10 +87,17 @@ export function BlenderEditor({ work, sceneId, onChange, onPrepare, onSettings, 
       </div>
       {pendingId && !jobs.some(j => j.id === pendingId) && <p className="creative-note">有一条已保存的提交意图，尚未查到作业回执。<button disabled={busy || !native} onClick={() => { void generate(true) }}>核对原请求</button></p>}
     </div>
-    <div className="blender-preview">
-      {preview ? <img src={preview} alt="Blender静态渲染预览，待人工审稿" style={{ transform: `scale(${scale})` }} /> : <div className="creative-empty"><strong>{job ? jobStates[job.state] || job.state : '从参数生成第一份三维初稿'}</strong><p>源稿 .blend、PNG预览、GLB导出会保留在作品工作目录。</p><span>当前为静态渲染预览</span></div>}
+    <div className="agent-tabs" role="tablist" aria-label="作业视图">
+      {(['view', 'still'] as const).map(key => <button key={key} role="tab" aria-selected={mode === key} onClick={() => setMode(key)}>{({ view: '三维视图', still: '静帧预览' })[key]}</button>)}
     </div>
-    <div className="creative-preview-actions"><button onClick={() => setScale(s => Math.max(.5, s - .25))}>缩小预览</button><button onClick={() => setScale(1)}>适应窗口</button><button onClick={() => setScale(s => Math.min(3, s + .25))}>放大预览</button></div>
+    {mode === 'view'
+      ? <Suspense fallback={<div className="scene-empty">正在加载三维视图…</div>}><SceneViewport glbBase64={glb} onError={onError} /></Suspense>
+      : <>
+        <div className="blender-preview">
+          {preview ? <img src={preview} alt="Blender静态渲染预览，待人工审稿" style={{ transform: `scale(${scale})` }} /> : <div className="creative-empty"><strong>{job ? jobStates[job.state] || job.state : '从参数生成第一份三维初稿'}</strong><p>源稿 .blend、PNG预览、GLB导出会保留在作品工作目录。</p><span>当前为静态渲染预览</span></div>}
+        </div>
+        <div className="creative-preview-actions"><button onClick={() => setScale(s => Math.max(.5, s - .25))}>缩小预览</button><button onClick={() => setScale(1)}>适应窗口</button><button onClick={() => setScale(s => Math.min(3, s + .25))}>放大预览</button></div>
+      </>}
     <section className="creative-task-drawer"><header><strong>建模任务</strong><span>当前程序工作区 · {jobs.length} 项</span></header>
       <div className="creative-job-list">{jobs.map(item => <button className={item.id === selected ? 'selected' : ''} key={item.id} onClick={() => setSelected(item.id)}><span>{item.recipe.shape === 'box' ? '长方体' : '椭圆柱'} · {item.id.slice(0, 8)}</span><small>{jobStates[item.state] || item.state}</small></button>)}{next && <button onClick={() => { void refresh(next) }}>继续加载任务</button>}</div>
       {job && <div className="creative-job-details"><span>{job.cancelRequested && isActiveJob(job) ? '正在停止' : jobStates[job.state]}</span>{job.reason && <span>{job.reason}</span>}{isActiveJob(job) && <button disabled={busy || job.cancelRequested} onClick={() => { setBusy(true); void call<Job>('creative_command', { action: 'cancel', input: { job: job.id }, sceneId, expectedDirectory: work.workspace }).then(result => { if (alive.current) setJobs(old => old.map(j => j.id === result.id ? result : j)) }).catch(error => onError(creativeMessage(error))).finally(() => setBusy(false)) }}>停止任务</button>}{job.output && <button onClick={() => { void call('open_path', { path: job.output }).catch(error => onError(creativeMessage(error))) }}>打开产物目录</button>}{job.artifacts?.map(file => <span className="creative-artifact" key={file.name}>{file.name} · {Math.ceil(file.bytes / 1024)} KB</span>)}</div>}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-blender-shell-open"
+description = "允许在未预配置作用域的情况下调用 blender_shell_open 命令。"
+commands.allow = ["blender_shell_open"]
+
+[[permission]]
+identifier = "deny-blender-shell-open"
+description = "禁止在未预配置作用域的情况下调用 blender_shell_open 命令。"
+commands.deny = ["blender_shell_open"]

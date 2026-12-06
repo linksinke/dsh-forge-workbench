@@ -36,7 +36,7 @@ export function ChatPage({ scene, engine, report, initialSessionId = '', embedde
   const [status, setStatus] = useState('')
   const [refreshKey, setRefreshKey] = useState(0)
   const tail = useRef<HTMLDivElement>(null)
-  useEffect(() => { if (initialSessionId) setSessionId(initialSessionId) }, [initialSessionId])
+  useEffect(() => { setSessionId(initialSessionId) }, [initialSessionId])
   const refresh = async () => {
     const result = await rpc<{ items: Session[] }>('session/list', { _request: {} })
     setSessions(result.items)

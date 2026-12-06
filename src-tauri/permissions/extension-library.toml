@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "extension-library"
+description = "允许受信主窗口管理自有扩展源码、版本快照和安装回执"
+commands.allow = ["extension_library"]

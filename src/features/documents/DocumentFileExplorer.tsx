@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, ArrowUp, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
+import { ArrowRight, ArrowUp, Copy, Folder, FolderOpen, HardDrive, RefreshCw } from 'lucide-react'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
+import { call } from '@/lib/native'
 import { useDocumentLibrary } from './DocumentLibrary'
 import { appendFileEntries, reloadDirectoryEntries, type DirectoryListing } from './document-library-model'
 import './document-explorer.css'
@@ -51,8 +52,11 @@ export function DocumentFileExplorer() {
     finally { if (request === sequence.current) { moreLock.current = false; setLoading(false) } }
   }
   const select = (directory: string) => { void library.select(directory).then(selected => { if (selected) { setBrowseDirectory(selected); setAddress(selected); setRevision(value => value + 1) } }) }
+  const currentDirectory = listing?.directory || browseDirectory || ''
+  const copyCurrent = () => { if (!currentDirectory) return; if (!navigator.clipboard?.writeText) { setError('当前环境不支持剪贴板，请手动复制路径'); return } void navigator.clipboard.writeText(currentDirectory).then(() => setError('')).catch(reason => setError(`复制路径失败：${String(reason)}`)) }
+  const openCurrent = () => { if (!currentDirectory) return; void call('open_path', { path: currentDirectory }).catch(reason => setError(String(reason))) }
   return <aside className="inspector document-file-explorer" id="scene-inspector" aria-label="文件资源管理器">
-    <header className="document-explorer-header"><span><FolderOpen size={15} />文件资源</span><button className="icon-button" aria-label="选择目录" title="选择磁盘或输入目录地址" disabled={!api?.available || library.selecting} onClick={() => { setBrowseDirectory(null); setAddress('') }}><HardDrive size={15} /></button></header>
+    <header className="document-explorer-header"><span><FolderOpen size={15} />文件资源</span><div className="document-explorer-actions"><button className="icon-button" aria-label="复制当前目录路径" title="复制当前目录路径" disabled={!currentDirectory} onClick={copyCurrent}><Copy size={14} /></button><button className="icon-button" aria-label="在资源管理器中打开当前目录" title="在资源管理器中打开当前目录" disabled={!currentDirectory || !api?.available} onClick={openCurrent}><FolderOpen size={14} /></button><button className="icon-button" aria-label="选择目录" title="选择磁盘或输入目录地址" disabled={!api?.available || library.selecting} onClick={() => { setBrowseDirectory(null); setAddress('') }}><HardDrive size={15} /></button></div></header>
     <div className="document-explorer-navigation">
       <button className="button" title="返回上层目录" aria-label="返回上层目录" disabled={!api?.available || loading || library.selecting || !listing?.directory} onClick={() => { if (listing?.parent) select(listing.parent); else { setBrowseDirectory(null); setAddress('') } }}><ArrowUp size={14} />上层</button>
       <button className="button" title="获取当前目录及文件列表" aria-label="刷新目录和文件" disabled={!api?.available || loading || library.selecting} onClick={() => { setRevision(value => value + 1); library.refresh() }}><RefreshCw size={14} className={loading || library.selecting ? 'spin' : ''} />刷新</button>

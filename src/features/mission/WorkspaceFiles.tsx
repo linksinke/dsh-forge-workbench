@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { FileText, FolderOpen, RefreshCw } from 'lucide-react'
+import { Copy, FileText, FolderOpen, RefreshCw } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { Button, Modal } from '@/components/ui'
@@ -43,7 +43,9 @@ export function WorkspaceFiles({ directory, revision, report, onImport, onPrevie
       setOpened({ title: file.relativePath, body: result.content, path: file.path, revision: result.revision })
     } catch (reason) { report(String(reason)) }
   }
-  return <section className="workspace-files"><header><span><FileText size={12} />工作目录文件</span><button title="刷新工作目录文件" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={12} className={loading ? 'spin' : ''} /></button></header>
+  const copyDirectory = () => { if (!directory) return; if (!navigator.clipboard?.writeText) { report('当前环境不支持剪贴板，请手动复制路径'); return } void navigator.clipboard.writeText(directory).then(() => report(`已复制路径：${directory}`)).catch(reason => report(`复制路径失败：${String(reason)}`)) }
+  const openDirectory = () => { if (directory) void call('open_path', { path: directory }).catch(reason => report(String(reason))) }
+  return <section className="workspace-files"><header><span><FileText size={12} />工作目录文件</span><div className="workspace-file-actions"><button title="复制当前目录路径" aria-label="复制当前目录路径" onClick={copyDirectory}><Copy size={12} /></button><button title="在资源管理器中打开当前目录" aria-label="在资源管理器中打开当前目录" onClick={openDirectory}><FolderOpen size={12} /></button><button title="刷新工作目录文件" disabled={loading} onClick={() => setRefresh(value => value + 1)}><RefreshCw size={12} className={loading ? 'spin' : ''} /></button></div></header>
     {error && <p className="mission-error">{error}</p>}
     {listing?.files.length ? <div className="workspace-file-list">{listing.files.slice(0, 30).map(file => <button key={file.path} title={file.path} onClick={() => { void read(file) }}><FileText size={12} /><span>{file.relativePath}</span><small>{file.size < 1024 ? `${file.size} B` : `${Math.ceil(file.size / 1024)} KB`}</small></button>)}</div> : <p className="workspace-file-empty">{loading ? '正在检查目录' : '当前目录还没有可列出的文件'}</p>}
     {(listing?.truncated || (listing?.files.length || 0) > 30) && <p className="workspace-file-empty">已显示部分文件，可打开目录查看全部内容。</p>}

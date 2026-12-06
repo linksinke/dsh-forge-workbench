@@ -177,13 +177,14 @@ export function SceneViewport({ glbBase64, background = '#111419', onError }: {
   }
 
   return <div className="scene-viewport">
-    <div className="scene-stage" ref={host}>{empty && <div className="scene-empty">还没有 model.glb · 让 Agent 生成后点「同步 Blender」</div>}</div>
-    <div className="scene-toolbar">
-      <button type="button" aria-pressed={spin} onClick={() => setSpin(value => !value)}>环绕</button>
-      <button type="button" aria-pressed={wireframe} onClick={() => setWireframe(value => !value)}>线框</button>
-      <button type="button" aria-pressed={gridOn} onClick={() => setGridOn(value => !value)}>网格</button>
-      <button type="button" onClick={reset}>复位视角</button>
-      <span>{empty ? '等待 model.glb' : '拖拽旋转 · 滚轮缩放 · 右键平移'}</span>
+    <div className="scene-stage" ref={host}>
+      {empty && <div className="scene-empty">还没有 model.glb · 让 Agent 生成后点「同步」</div>}
+      <div className="scene-toolbar overlay">
+        <button type="button" title="自动环绕" aria-pressed={spin} onClick={() => setSpin(value => !value)}>环绕</button>
+        <button type="button" title="线框显示" aria-pressed={wireframe} onClick={() => setWireframe(value => !value)}>线框</button>
+        <button type="button" title="显示网格" aria-pressed={gridOn} onClick={() => setGridOn(value => !value)}>网格</button>
+        <button type="button" title="复位视角" onClick={reset}>复位</button>
+      </div>
     </div>
   </div>
 }

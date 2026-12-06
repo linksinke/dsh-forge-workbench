@@ -3,6 +3,7 @@ use std::{fs, io, path::Path};
 const COMMANDS: &[&str] = &[
     "bootstrap",
     "factory_preset_context",
+    "extension_library",
     "self_iteration",
     "save_state",
     "read_document",
@@ -36,6 +37,12 @@ const COMMANDS: &[&str] = &[
     "wechat_watch_poll",
     "creative_command",
     "creative_workspace",
+    "creative_artifact",
+    "blender_shell_open",
+    "blender_shell_bounds",
+    "blender_shell_visible",
+    "blender_shell_state",
+    "blender_shell_close",
 ];
 
 fn generate_command_permissions(commands: &[&str]) -> io::Result<()> {

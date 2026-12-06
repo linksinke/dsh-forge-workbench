@@ -15,6 +15,7 @@ import {
 } from './extension-catalog'
 import './extensions.css'
 import { LocalMcpControls } from './LocalMcpControls'
+import { ExternalExtensions } from './ExternalExtensions'
 
 function PluginRows({ rows, query }: { rows: PluginRow[]; query: string }) {
   const visible = rows.filter(row => `${row.moduleName} ${row.entryId || ''} ${row.meta?.title?.zh || ''} ${row.meta?.title?.en || ''}`.toLowerCase().includes(query.toLowerCase()))
@@ -76,8 +77,9 @@ export function EngineExtensions({ running, directory, report }: { running: bool
 
   const selected = sessions.find(session => session.sessionId === sessionId)
   return <div className="engine-catalog">
+    <ExternalExtensions running={running} revision={revision} report={report} />
     <LocalMcpControls revision={revision} />
-    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎的实际扩展</h2><p>工作日报、周报和月报在“报告与上报”设置后登记；插件、Skill 和 MCP 的增删与启停由 Harness 管理，后续连接保留你的选择。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
+    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎运行清单</h2><p>这里核对 Harness 实际加载的插件与会话 Skills；上方管理自定义扩展的源码与版本。报告自动化继续在“报告与上报”配置，指令继续在指令台使用。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
     {!running ? (
       <Empty
         icon={<Boxes size={30} />}

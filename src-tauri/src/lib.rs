@@ -8,6 +8,7 @@ mod document_explorer;
 mod knowledge_archive;
 mod engine;
 mod factory_presets;
+mod extension_vault;
 mod self_iteration;
 mod engine_ui;
 mod environment;
@@ -22,6 +23,14 @@ mod storage;
 mod verification;
 mod viewport_menu;
 mod wechat_watch;
+
+#[tauri::command]
+async fn extension_library(webview: tauri::Webview, workbench: tauri::State<'_, Workbench>, action: String, input: serde_json::Value) -> Result<serde_json::Value, String> {
+    if webview.label() != "main" { return Err("仅主工作台可管理自定义扩展".into()); }
+    let paths = workbench.paths.clone();
+    tauri::async_runtime::spawn_blocking(move || extension_vault::dispatch(&paths, &action, input))
+        .await.map_err(|_| "扩展版本库操作未完成".to_string())?
+}
 
 use account_balance::{account_balance, open_account_usage, AccountBalance};
 use ai_browser::{ai_browser_open, ai_browser_sync, AiBrowser};
@@ -324,6 +333,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             creative::creative_command,
             creative::creative_workspace,
+            creative::creative_artifact,
             blender_shell::blender_shell_open,
             blender_shell::blender_shell_bounds,
             blender_shell::blender_shell_visible,
@@ -332,6 +342,7 @@ pub fn run() {
             local_mcp::local_mcp_control,
             bootstrap,
             factory_preset_context,
+            extension_library,
             self_iteration::self_iteration,
             save_state,
             read_document,

@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Box, FolderOpen, MonitorPlay, RefreshCw, Save, Sparkles, X } from 'lucide-react'
 import { call, native } from '@/lib/native'
 import { catalog, workAsset, type AgentDraft, type Version, type Work } from './creative-service'
-import { SceneViewport } from './SceneViewport'
+const SceneViewport = lazy(() => import('./SceneViewport').then(module => ({ default: module.SceneViewport })))
 
 /**
  * Agent 建模：需求交给该作品的建模对话，Agent 用本机 Blender 在工作区生成
@@ -23,11 +23,13 @@ export function AgentBlenderEditor({ work, directory, ready, onChange, onSend, o
   const [version, setVersion] = useState<Version>()
   const [busy, setBusy] = useState(false)
   const [tab, setTab] = useState<'view' | 'still' | 'files' | 'native'>('view')
+  const [editing, setEditing] = useState(false)
   const [glb, setGlb] = useState<string>()
   const [syncedAt, setSyncedAt] = useState('')
   const stage = useRef<HTMLDivElement>(null)
   const [shell, setShell] = useState<{ open: boolean; embedded: boolean; pid: number }>()
   const lastWork = useRef(work.id)
+  const lastSha = useRef('')
   const last = work.versions.at(-1)
   const versionKey = useMemo(() => work.versions.map(item => item.id).join(','), [work.versions])
   const folder = `${directory}\\creative\\works\\${work.id}`
@@ -46,10 +48,33 @@ export function AgentBlenderEditor({ work, directory, ready, onChange, onSend, o
     let alive = true
     if (!native) return
     workAsset(directory, work.id, 'model.glb')
-      .then(asset => { if (alive) { setGlb(asset.data); setSyncedAt(asset.modifiedAt) } })
+      .then(asset => { if (alive) { lastSha.current = asset.sha256; setGlb(asset.data); setSyncedAt(asset.modifiedAt) } })
       .catch(() => { if (alive) { setGlb(undefined); setSyncedAt('') } })
     return () => { alive = false }
   }, [directory, work.id, work.revision, versionKey])
+
+  // Agent 发布后产物会变：每 4 秒对一次哈希，页面在后台时不打扰。
+  useEffect(() => {
+    if (!native) return
+    let alive = true
+    let timer = 0
+    const poll = async () => {
+      if (!alive) return
+      if (document.visibilityState === 'visible') {
+        try {
+          const asset = await workAsset(directory, work.id, 'model.glb')
+          if (alive && asset.sha256 && asset.sha256 !== lastSha.current) {
+            lastSha.current = asset.sha256
+            setGlb(asset.data)
+            setSyncedAt(asset.modifiedAt)
+          }
+        } catch { /* 还没有产物 */ }
+      }
+      if (alive) timer = window.setTimeout(poll, 4000)
+    }
+    timer = window.setTimeout(poll, 4000)
+    return () => { alive = false; window.clearTimeout(timer) }
+  }, [directory, work.id])
 
   useEffect(() => () => { void call('blender_shell_visible', { show: false }).catch(() => undefined) }, [])
   // 切换作品时前台 Blender 还开着上一个作品的 scene.blend，必须收掉，否则会写错文件。
@@ -72,7 +97,7 @@ export function AgentBlenderEditor({ work, directory, ready, onChange, onSend, o
       await onReload()
       if (!native) return
       const asset = await workAsset(directory, work.id, 'model.glb').catch(() => undefined)
-      if (asset) { setGlb(asset.data); setSyncedAt(asset.modifiedAt) }
+      if (asset) { lastSha.current = asset.sha256; setGlb(asset.data); setSyncedAt(asset.modifiedAt) }
       else { setGlb(undefined); setSyncedAt('') }
     })
   }
@@ -140,37 +165,36 @@ export function AgentBlenderEditor({ work, directory, ready, onChange, onSend, o
   const artifacts = version?.artifacts || []
 
   return <div className="blender-editor agent-editor">
-    <div className="creative-ability">
-      <span>{ready ? 'Agent 建模 · 引擎已连接' : 'Agent 建模 · 需要桌面程序与运行中的引擎'}</span>
-      <button disabled={busy || !ready || !prompt.trim()} onClick={() => { void run(() => onSend(prompt)) }}><Sparkles size={14} />交给 Agent 生成</button>
-      <button disabled={busy} onClick={() => { void sync() }}><RefreshCw size={14} />同步 Blender</button>
+    <div className="agent-bar">
+      <div className="agent-tabs" role="tablist" aria-label="建模视图">
+        {(['view', 'native', 'still', 'files'] as const).map(key => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{({ view: '三维', native: '原生', still: '静帧', files: '产物' })[key]}</button>)}
+      </div>
+      <div className="agent-bar-actions">
+        {!ready && <span className="agent-warn">引擎未就绪</span>}
+        {tab === 'native' && !shell?.open && <button title="嵌入 Blender 原生窗口" disabled={busy || !native} onClick={() => { void run(attachBlender) }}><MonitorPlay size={15} /></button>}
+        {shell?.open && <button title="关闭 Blender" disabled={busy} onClick={() => { void run(detachBlender) }}><X size={15} /></button>}
+        <button title="交给 Agent 生成" disabled={busy || !ready} onClick={() => { if (!prompt.trim()) { setEditing(true); return } void run(() => onSend(prompt)) }}><Sparkles size={15} /></button>
+        <button title="同步 Blender 产物" disabled={busy} onClick={() => { void sync() }}><RefreshCw size={15} /></button>
+        <button title="记录版本" disabled={busy} onClick={() => { void run(onCommit) }}><Save size={15} /></button>
+        {native && <button title="打开产物目录" disabled={busy} onClick={() => { void call('open_path', { path: folder }).catch(error => onError(String(error))) }}><FolderOpen size={15} /></button>}
+      </div>
     </div>
-    <label className="agent-prompt">建模需求
-      <textarea maxLength={4000} value={prompt} placeholder="例如：做一座低多边形浮空岛，一棵树、几块漂浮岩石，夜空冷色，出一张 1200px 预览和 GLB"
-        onChange={event => onChange({ prompt: event.target.value })} />
-    </label>
-    <div className="agent-actions">
-      <button disabled={busy} onClick={() => { void run(onCommit) }}><Save size={14} />记录版本</button>
-      {native && <button disabled={busy} onClick={() => { void call('open_path', { path: folder }).catch(error => onError(String(error))) }}><FolderOpen size={14} />打开产物目录</button>}
-      <span className="creative-note">{syncedAt ? `三维视图同步于 ${new Date(syncedAt).toLocaleTimeString('zh-CN')}` : '产物：preview.png / model.glb / scene.blend'}</span>
+    <div className={`agent-prompt-row${editing ? ' editing' : ''}`}>
+      {editing
+        ? <textarea autoFocus maxLength={4000} value={prompt} placeholder="例如：做一座低多边形浮空岛，一棵树、几块漂浮岩石，夜空冷色，出 1024px 预览和 GLB"
+            onChange={event => onChange({ prompt: event.target.value })} onBlur={() => setEditing(false)} />
+        : <button className="agent-prompt-chip" title={prompt || '写需求'} onClick={() => setEditing(true)}>{prompt || '写需求，交给 Agent 生成…'}</button>}
     </div>
-    <div className="agent-tabs" role="tablist" aria-label="建模视图">
-      {(['view', 'native', 'still', 'files'] as const).map(key => <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>{({ view: '三维视图', native: '原生窗口', still: '静帧预览', files: '产物' })[key]}</button>)}
-    </div>
-    {tab === 'view' && <SceneViewport glbBase64={glb} onError={onError} />}
+    {tab === 'view' && <Suspense fallback={<div className="scene-empty">正在加载三维视图…</div>}><SceneViewport glbBase64={glb} onError={onError} /></Suspense>}
     {tab === 'native' && <div className="native-shell">
       <div className="native-stage" ref={stage}>
-        {!shell?.open && <div className="scene-empty">点「嵌入 Blender」把本机 Blender 的原生窗口挂到这个区域，打开的是本作品的 scene.blend。切换作品会先关闭它；退出程序前也请先点「关闭 Blender」</div>}
+        {!shell?.open && <div className="scene-empty">点顶部「嵌入」把本机 Blender 的原生窗口挂到这里，打开的是本作品的 scene.blend。切换作品会自动关闭；退出程序前请先关掉它</div>}
       </div>
-      <div className="scene-toolbar">
-        <button type="button" disabled={busy || !native} onClick={() => { void run(attachBlender) }}><MonitorPlay size={14} />嵌入 Blender</button>
-        <button type="button" disabled={busy || !shell?.open} onClick={() => { void run(detachBlender) }}><X size={14} />关闭 Blender</button>
-        <span>{shell?.open ? (shell.embedded ? `已嵌入 · pid ${shell.pid}` : '窗口在外部，未能嵌入') : '未启动'}</span>
-      </div>
+      <div className="agent-status">{shell?.open ? (shell.embedded ? `已嵌入 Blender · pid ${shell.pid}` : 'Blender 窗口在外部，未能嵌入') : (syncedAt ? `产物更新于 ${new Date(syncedAt).toLocaleTimeString('zh-CN')}` : '尚未生成产物')}</div>
     </div>}
     {tab === 'still' && (preview
       ? <div className="blender-preview"><img src={`data:${preview.mime};base64,${preview.data}`} alt="Agent 建模预览，待人工审稿" /></div>
-      : <div className="creative-empty"><Box size={42} /><h2>还没有可审稿的静帧</h2><p>写下需求交给 Agent，生成完成后点「同步 Blender」，再「记录版本」把这一版固化成可回看的预览。</p><small>Agent 使用本机 Blender 渲染，预览不会自动代替人工审稿</small></div>)}
+      : <div className="creative-empty"><Box size={42} /><h2>还没有可审稿的静帧</h2><p>写需求交给 Agent，生成后点「记录版本」把这一版固化成可回看的预览。</p></div>)}
     {tab === 'files' && <div className="creative-file-actions">
       <p className="creative-note" title={folder}>产物目录：{folder}</p>
       {artifacts.length

@@ -2,7 +2,7 @@ import { useContext, useEffect, useMemo, useRef, useState, type CSSProperties } 
 import { ChevronDown, ChevronUp, PanelRight } from 'lucide-react'
 import type { AppData, EngineStatus, Page, Scene } from '@/model'
 import type { SessionSnapshot } from '@/lib/statusbar-model'
-import { ChatPage } from '@/features/chat/Chat'
+import { ScopedQuickChat } from '@/features/chat/ScopedQuickChat'
 import { ConversationExpandButton } from '@/components/ConversationExpandButton'
 import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
 import type { EngineSession } from './orchestrator'
@@ -100,7 +100,7 @@ export function BrainWorkbench({ data, scene, engine, sessions, sessionSnapshot,
           {quickChatOpen ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
         </button>
         </header>
-        {quickChatOpen && <div className="brain-quick-chat-body"><ChatPage agent={centerOf(data).agents.find(a=>a.sessionId===selectedSession)} scene={scene} engine={engine} report={report} initialSessionId={selectedSession} embedded onSessionChange={selectSession} /></div>}
+        {quickChatOpen && <div className="brain-quick-chat-body"><ScopedQuickChat agent={centerOf(data).agents.find(a=>a.sessionId===selectedSession)} scene={scene} engine={engine} report={report} initialSessionId={selectedSession} embedded onSessionChange={selectSession} /></div>}
       </section>
     </div>
     {!collapsed && <PaneDivider label="调整图谱与盯盘宽度" orientation="vertical" value={dockWidth.value} min={dockWidth.min} max={dockWidth.max} direction={-1} onChange={dockWidth => setLayout({ dockWidth })} onActiveChange={setResizing} />}

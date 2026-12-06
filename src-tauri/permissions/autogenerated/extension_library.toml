@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-extension-library"
+description = "允许在未预配置作用域的情况下调用 extension_library 命令。"
+commands.allow = ["extension_library"]
+
+[[permission]]
+identifier = "deny-extension-library"
+description = "禁止在未预配置作用域的情况下调用 extension_library 命令。"
+commands.deny = ["extension_library"]

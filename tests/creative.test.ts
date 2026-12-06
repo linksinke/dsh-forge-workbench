@@ -74,3 +74,26 @@ test('Agent 作品保留提示词、逐版固化预览与产物', async () => {
   assert.equal(listed.items[0].mode, 'agent')
   await assert.rejects(catalog.dispatch('create', { kind: 'drawing', mode: 'agent', title: 'x' }, 'agent-004'))
 })
+
+test('原生命令同时登记在权限与 build.rs 清单里', async () => {
+  const commands = ['creative_artifact', 'blender_shell_open', 'blender_shell_bounds', 'blender_shell_visible', 'blender_shell_state', 'blender_shell_close']
+  const permission = await readFile(new URL('../src-tauri/permissions/workbench.toml', import.meta.url), 'utf8')
+  const build = await readFile(new URL('../src-tauri/build.rs', import.meta.url), 'utf8')
+  for (const name of commands) {
+    assert.ok(permission.includes(`"${name}"`), `workbench.toml 缺少 ${name}`)
+    assert.ok(build.includes(`"${name}"`), `build.rs 缺少 ${name}`)
+  }
+})
+
+test('产物目录先落地、缺 work.json 时作品列表仍然可用', async () => {
+  const { createCatalog } = await import('../integrations/creative-mcp/catalog.mjs')
+  const root = await mkdtemp(join(tmpdir(), 'forge-creative-stray-'))
+  const catalog = await createCatalog(root)
+  const created = await catalog.dispatch('create', { kind: 'blender', mode: 'agent', title: '正常作品' }, 'stray-001')
+  const stray = join(root, 'creative', 'works', 'w-stray-folder')
+  await mkdir(stray, { recursive: true })
+  await writeFile(join(stray, 'preview.png'), Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex'))
+  const listed = await catalog.dispatch('list', { kind: 'blender' })
+  assert.equal(listed.items.length, 1)
+  assert.equal(listed.items[0].id, created.id)
+})

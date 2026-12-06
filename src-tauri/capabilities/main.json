@@ -8,6 +8,7 @@
     "core:default",
     "workbench",
     "factory-presets",
+    "extension-library",
     "self-iteration",
     "knowledge-archive",
     "core:window:allow-close",

@@ -79,6 +79,63 @@ fn program_root(workbench: &Workbench, state: &Value) -> Result<std::path::PathB
     Ok(canonical)
 }
 
+/// 读一步配方作业的模型产物：只认作业记录里的 output，且必须落在它的 workspace 内。
+/// 返回 base64，供页面三维视口直接加载，不暴露任意路径读取。
+#[tauri::command]
+pub async fn creative_artifact(
+    workbench: State<'_, Workbench>,
+    job: String,
+) -> Result<Value, String> {
+    if !(1..=80).contains(&job.len()) || !job.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("作业标识无效".into());
+    }
+    let root = workbench.paths.root.clone();
+    let mut record = None;
+    for folder in [
+        root.join("data").join("state").join("services").join("creative").join("jobs"),
+        root.join("data").join("creative").join("jobs"),
+    ] {
+        let path = folder.join(format!("{job}.json"));
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(value) = serde_json::from_str::<Value>(&text) {
+                record = Some(value);
+                break;
+            }
+        }
+    }
+    let record = record.ok_or("没有找到该作业")?;
+    let output = record.get("output").and_then(Value::as_str).ok_or("作业产物目录缺失")?;
+    let workspace = record.get("workspace").and_then(Value::as_str).ok_or("作业工作区缺失")?;
+    let output = dunce::canonicalize(output).map_err(|_| "产物目录不可用")?;
+    let workspace = dunce::canonicalize(workspace).map_err(|_| "作业工作区不可用")?;
+    if !output.starts_with(&workspace) {
+        return Err("产物目录越界".into());
+    }
+    let file = output.join("model.glb");
+    let info = std::fs::metadata(&file).map_err(|_| "产物里没有 model.glb")?;
+    if info.len() > 24 * 1024 * 1024 {
+        return Err("模型文件过大".into());
+    }
+    let bytes = std::fs::read(&file).map_err(|_| "读取模型失败")?;
+    Ok(json!({ "name": "model.glb", "bytes": bytes.len(), "data": base64(&bytes) }))
+}
+
+fn base64(bytes: &[u8]) -> String {
+    const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    for chunk in bytes.chunks(3) {
+        let b0 = chunk[0] as u32;
+        let b1 = *chunk.get(1).unwrap_or(&0) as u32;
+        let b2 = *chunk.get(2).unwrap_or(&0) as u32;
+        let value = (b0 << 16) | (b1 << 8) | b2;
+        out.push(TABLE[((value >> 18) & 63) as usize] as char);
+        out.push(TABLE[((value >> 12) & 63) as usize] as char);
+        out.push(if chunk.len() > 1 { TABLE[((value >> 6) & 63) as usize] as char } else { '=' });
+        out.push(if chunk.len() > 2 { TABLE[(value & 63) as usize] as char } else { '=' });
+    }
+    out
+}
+
 #[tauri::command]
 pub async fn creative_workspace(
     workbench: State<'_, Workbench>, action: String, input: Value,

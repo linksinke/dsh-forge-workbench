@@ -71,6 +71,7 @@ const RPC_METHODS: &[&str] = &[
     "pluginManager/updateBundle",
     "mcpManager/probe",
     "mcpManager/restart",
+    "connectors/setServerEnabled",
 ];
 const STREAM_METHODS: &[&str] = &[
     "$events",
@@ -81,6 +82,7 @@ const STREAM_METHODS: &[&str] = &[
     "session/observeProjections",
     "workspace/follow",
     "mcpManager/watch",
+    "connectors/watchServers",
 ];
 
 pub(crate) fn safe_rpc_method_id(method: &str) -> &'static str {

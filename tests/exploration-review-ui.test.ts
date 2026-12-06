@@ -46,6 +46,8 @@ test('探索左右工作区保留单个独立对话，复盘使用自身scope及
   assert.ok(html.includes(`title="${TEST_PATHS.researchRoot}"`), '文件目录跟随已核验会话而非导出目录')
   assert.ok(!html.includes(`title="${TEST_PATHS.movedRoot}"`))
   assert.match(html, /保留原复盘记录/)
+  assert.ok(!html.includes('当前场景文档'))
+  assert.ok(!html.includes('暂无复盘记录，可在下方对话中让 AI 进行复盘。'))
   assert.match(html, /调整文件预览与右侧面板宽度/)
   assert.match(html, /调整文件目录与对话高度/)
 })

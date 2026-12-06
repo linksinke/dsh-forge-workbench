@@ -141,6 +141,36 @@
           "markdownDescription": "允许在未预配置作用域的情况下调用 ai_browser_sync 命令。"
         },
         {
+          "description": "允许在未预配置作用域的情况下调用 blender_shell_bounds 命令。",
+          "type": "string",
+          "const": "allow-blender-shell-bounds",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 blender_shell_bounds 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 blender_shell_close 命令。",
+          "type": "string",
+          "const": "allow-blender-shell-close",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 blender_shell_close 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 blender_shell_open 命令。",
+          "type": "string",
+          "const": "allow-blender-shell-open",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 blender_shell_open 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 blender_shell_state 命令。",
+          "type": "string",
+          "const": "allow-blender-shell-state",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 blender_shell_state 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 blender_shell_visible 命令。",
+          "type": "string",
+          "const": "allow-blender-shell-visible",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 blender_shell_visible 命令。"
+        },
+        {
           "description": "允许在未预配置作用域的情况下调用 bootstrap 命令。",
           "type": "string",
           "const": "allow-bootstrap",
@@ -151,6 +181,12 @@
           "type": "string",
           "const": "allow-browser-fetch",
           "markdownDescription": "允许在未预配置作用域的情况下调用 browser_fetch 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 creative_artifact 命令。",
+          "type": "string",
+          "const": "allow-creative-artifact",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 creative_artifact 命令。"
         },
         {
           "description": "允许在未预配置作用域的情况下调用 creative_command 命令。",
@@ -235,6 +271,12 @@
           "type": "string",
           "const": "allow-engine-unsubscribe",
           "markdownDescription": "允许在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 extension_library 命令。",
+          "type": "string",
+          "const": "allow-extension-library",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 extension_library 命令。"
         },
         {
           "description": "允许在未预配置作用域的情况下调用 factory_preset_context 命令。",
@@ -351,6 +393,36 @@
           "markdownDescription": "禁止在未预配置作用域的情况下调用 ai_browser_sync 命令。"
         },
         {
+          "description": "禁止在未预配置作用域的情况下调用 blender_shell_bounds 命令。",
+          "type": "string",
+          "const": "deny-blender-shell-bounds",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 blender_shell_bounds 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 blender_shell_close 命令。",
+          "type": "string",
+          "const": "deny-blender-shell-close",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 blender_shell_close 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 blender_shell_open 命令。",
+          "type": "string",
+          "const": "deny-blender-shell-open",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 blender_shell_open 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 blender_shell_state 命令。",
+          "type": "string",
+          "const": "deny-blender-shell-state",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 blender_shell_state 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 blender_shell_visible 命令。",
+          "type": "string",
+          "const": "deny-blender-shell-visible",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 blender_shell_visible 命令。"
+        },
+        {
           "description": "禁止在未预配置作用域的情况下调用 bootstrap 命令。",
           "type": "string",
           "const": "deny-bootstrap",
@@ -361,6 +433,12 @@
           "type": "string",
           "const": "deny-browser-fetch",
           "markdownDescription": "禁止在未预配置作用域的情况下调用 browser_fetch 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 creative_artifact 命令。",
+          "type": "string",
+          "const": "deny-creative-artifact",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 creative_artifact 命令。"
         },
         {
           "description": "禁止在未预配置作用域的情况下调用 creative_command 命令。",
@@ -445,6 +523,12 @@
           "type": "string",
           "const": "deny-engine-unsubscribe",
           "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 extension_library 命令。",
+          "type": "string",
+          "const": "deny-extension-library",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 extension_library 命令。"
         },
         {
           "description": "禁止在未预配置作用域的情况下调用 factory_preset_context 命令。",
@@ -541,6 +625,12 @@
           "type": "string",
           "const": "deny-write-document",
           "markdownDescription": "禁止在未预配置作用域的情况下调用 write_document 命令。"
+        },
+        {
+          "description": "允许受信主窗口管理自有扩展源码、版本快照和安装回执",
+          "type": "string",
+          "const": "extension-library",
+          "markdownDescription": "允许受信主窗口管理自有扩展源码、版本快照和安装回执"
         },
         {
           "description": "仅允许受信任的工作台准备不可变的官方出厂预设",
