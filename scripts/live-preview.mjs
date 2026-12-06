@@ -182,7 +182,7 @@ export async function livePreview({ project, runId, action, validate = validateP
 }
 export async function validatePreview(directory) {
   await runNode([join(directory, 'node_modules/typescript/bin/tsc'), '--noEmit', '-p', join(directory, 'tsconfig.json')], directory)
-  await runNode(['--input-type=module', '-e', "import {build} from 'vite';await build({logLevel:'silent',build:{write:false}})"], directory)
+  await runNode(['--input-type=module', '-e', "import {build} from 'vite';await build({mode:'development',logLevel:'silent',build:{write:false}})"], directory)
 }
 if (process.argv[1] && pathToFileURL(resolve(process.argv[1])).href === import.meta.url) {
   const [action, projectFile, runId] = process.argv.slice(2)

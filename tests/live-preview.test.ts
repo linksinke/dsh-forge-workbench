@@ -4,6 +4,9 @@ import { mkdtemp, mkdir, writeFile, readFile, cp, rm, lstat } from 'node:fs/prom
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import { livePreview } from '../scripts/live-preview.mjs'
+import { spawnSync } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 
 async function fixture(t: { after: (fn: () => Promise<void>) => void }) {
   const root = await mkdtemp(join(tmpdir(), 'forge-live-')), source = join(root, 'source'), build = join(root, 'build')
@@ -44,4 +47,22 @@ test('验证失败、预览并发编辑、原生改动和在途锁均保留现�
   assert.equal(await readFile(join(prepared.source!, 'src/main.ts'), 'utf8'), 'manual edit')
   await writeFile(join(prepared.directory, 'operation.lock'), '{}')
   await assert.rejects(f.invoke('sync'), /EEXIST/)
+})
+test('开发运行库只复制清单程序资产，用户data/work与已有不同文件保留', async t => {
+  const f = await fixture(t), runtime = join(f.build, 'runtime')
+  for (const dir of ['app/meta', 'app/engine', 'data', 'work']) await mkdir(join(f.source, dir), { recursive: true })
+  const files = { 'layout.json': '{"layoutVersion":2}', 'app/engine/program.js': 'synthetic program', 'data/private.json': 'synthetic private data', 'work/draft.md': 'synthetic draft' }
+  for (const [name, content] of Object.entries(files)) await writeFile(join(f.source, name), content)
+  const manifest = Object.entries(files).map(([path, content]) => ({ path, sha256: createHash('sha256').update(content).digest('hex') }))
+  await writeFile(join(f.source, 'app/meta/release-manifest.json'), JSON.stringify({ files: manifest }))
+  const script = fileURLToPath(new URL('../scripts/prepare-preview-runtime.mjs', import.meta.url))
+  const run = () => spawnSync(process.execPath, [script, f.source, runtime], { encoding: 'utf8' })
+  assert.equal(run().status, 0)
+  assert.equal(await readFile(join(runtime, 'app/engine/program.js'), 'utf8'), 'synthetic program')
+  await assert.rejects(readFile(join(runtime, 'data/private.json')), /ENOENT/)
+  await assert.rejects(readFile(join(runtime, 'work/draft.md')), /ENOENT/)
+  assert.equal(run().status, 0)
+  await writeFile(join(runtime, 'app/engine/program.js'), 'manual program change')
+  assert.notEqual(run().status, 0)
+  assert.equal(await readFile(join(runtime, 'app/engine/program.js'), 'utf8'), 'manual program change')
 })

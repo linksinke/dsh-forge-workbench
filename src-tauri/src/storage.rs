@@ -697,6 +697,29 @@ mod tests {
     }
 
     #[test]
+    fn only_active_verified_chat_workspaces_authorize_document_reads() {
+        let root = std::env::temp_dir().join(format!("forge-chat-roots-{}", uuid::Uuid::new_v4()));
+        let paths = PortablePaths::create(root.join("portable")).unwrap();
+        let external = root.join("external"); std::fs::create_dir_all(&external).unwrap();
+        let file = external.join("report.md"); std::fs::write(&file, "synthetic report").unwrap();
+        let store = Storage::open(&paths.database()).unwrap();
+        assert!(store.read_document(&paths, &file.to_string_lossy()).is_err());
+        let binding = serde_json::json!({"root":paths.root,"status":"preparing","active":false,"canonicalDirectory":external});
+        let mut state = serde_json::json!({"schema":1,"portableRoot":paths.root,"scenes":[],"workbenchChats":{"bindings":[binding]}});
+        store.save(state.clone(), 0).unwrap();
+        assert!(store.read_document(&paths, &file.to_string_lossy()).is_err());
+        state["workbenchChats"]["bindings"][0]["status"] = serde_json::json!("verified");
+        state["workbenchChats"]["bindings"][0]["active"] = serde_json::json!(true);
+        store.save(state.clone(), 1).unwrap();
+        assert_eq!(store.read_document(&paths, &file.to_string_lossy()).unwrap().content, "synthetic report");
+        assert!(!store.scene_roots().unwrap().contains(&external));
+        state["workbenchChats"]["bindings"][0]["active"] = serde_json::json!(false);
+        store.save(state, 2).unwrap();
+        assert!(store.read_document(&paths, &file.to_string_lossy()).is_err());
+        drop(store); std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn state_survives_reopen_and_rejects_stale_writes() {
         let root = std::env::temp_dir().join(format!("forge-store-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&root).unwrap();
