@@ -9,7 +9,7 @@ import { WorkLedgerPanel } from './WorkLedgerPanel'
 import { sessionSummary, type SessionSnapshot } from '@/lib/statusbar-model'
 import type { AppData, EngineStatus, Page, Scene } from '@/model'
 import type { EngineSession } from './orchestrator'
-import { defaultBrainSession, formatUsage, recentSessions, sessionTitle, sessionUsage, workSummary, type WatchedWork } from './brain-monitor'
+import { formatUsage, recentSessions, sessionTitle, sessionUsage, workSummary, type WatchedWork } from './brain-monitor'
 import { useBrainUsage } from './useBrainUsage'
 import { PaneDivider } from './PaneDivider'
 import { ReceiptCenter } from './ReceiptCenter'
@@ -84,14 +84,14 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
   const autoCreate = useRef('')
   useEffect(() => {
     const directory=programDirectory(data)
-    if (!native || engine.status !== 'running' || sessionSnapshot && !sessionSnapshot.loaded || !data.programWorkspace?.workspaceId || sessionId || autoCreate.current === directory || !fullPage && defaultBrainSession(sessions,directory)) return
+    if (!native || engine.status !== 'running' || sessionSnapshot && !sessionSnapshot.loaded || !data.programWorkspace?.workspaceId || sessionId || autoCreate.current === directory || data.workbenchChats?.selections?.[fullPage ? 'chat' : 'brain']) return
     autoCreate.current=directory
-    void tracking.createSession(scene.id, undefined, fullPage ? 'workbench-chat' : undefined).then(result=>{if(currentScene.current===scene.id)onSessionChange(result.sessionId)}).catch(reason=>report(String(reason)))
+    void tracking.createSession(scene.id, undefined, fullPage ? 'workbench-chat' : 'workbench-brain').then(result=>{if(currentScene.current===scene.id)onSessionChange(result.sessionId)}).catch(reason=>report(String(reason)))
   }, [sessionId, engine.status, sessionSnapshot?.loaded, data.programWorkspace?.workspaceId, data.programWorkspace?.directory, sessions])
 
   useEffect(() => {
     if (!sessionId) {
-      const id = fullPage ? data.workbenchChats?.selections?.chat : defaultBrainSession(sessions, programDirectory(data))
+      const id = data.workbenchChats?.selections?.[fullPage ? 'chat' : 'brain']
       if (id) onSessionChange(id)
     }
   }, [sessions, data.programWorkspace?.directory, data.portableRoot, sessionId, onSessionChange])
