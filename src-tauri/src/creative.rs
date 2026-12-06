@@ -84,7 +84,7 @@ pub async fn creative_workspace(
     workbench: State<'_, Workbench>, action: String, input: Value,
     request_id: Option<String>, expected_directory: String,
 ) -> Result<Value, String> {
-    if !["list", "get", "create", "save", "commit", "version", "link", "session", "export", "request"].contains(&action.as_str()) {
+    if !["list", "get", "create", "save", "commit", "version", "link", "session", "export", "request", "asset"].contains(&action.as_str()) {
         return Err("未知作品操作".into());
     }
     let state = workbench.storage.load()?.state;

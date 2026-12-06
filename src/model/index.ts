@@ -19,6 +19,8 @@ import { emptyMessageCenter, validateMessageCenter } from '../features/operation
 import { workspaceRoots } from '../config/path-environment.ts'
 import { validateSelfIteration } from '../features/self-iteration/self-iteration.ts'
 import { validateRestartRecovery } from '../features/mission/restart-recovery.ts'
+import { validDocumentWorkshop, type DocumentWorkshop } from '../features/documents/document-workshop-model.ts'
+import { validateWorkbenchChats, type WorkbenchChats } from '../features/chat/workbench-workspaces.ts'
 
 export type Page =
   | 'home'
@@ -74,6 +76,7 @@ export interface Document {
   exportedPath?: string
   exportedRevision?: string
   sourceRoot?: string
+  workshop?: DocumentWorkshop
 }
 
 export interface LearningNote {
@@ -299,6 +302,7 @@ export const emptyOperations = (): OperationsData => ({
 
 /** 本地持久化的工作台快照（SQLite 状态的前端投影）。 */
 export interface AppData {
+  workbenchChats?: WorkbenchChats
   restartRecovery?: import('../features/mission/restart-recovery.ts').RestartRecovery
   selfIteration?: import('../features/self-iteration/self-iteration.ts').SelfIteration
   factoryPresets?: import('../features/engine-presets/factory-presets.ts').FactoryLedger
@@ -494,6 +498,7 @@ export function hydrate(value: unknown, root: string, layoutVersion?: 1 | 2): Ap
   data.commandJournal = validateCommandJournal(data.commandJournal)
   data.explorations = validateExplorations(data.explorations)
   data.selfIteration = validateSelfIteration(data.selfIteration)
+  data.workbenchChats = validateWorkbenchChats(data.workbenchChats)
   data.restartRecovery = validateRestartRecovery(data.restartRecovery)
   const rawOperations = data.operations as OperationsData
   const operations: OperationsData = {
@@ -538,6 +543,7 @@ export function hydrate(value: unknown, root: string, layoutVersion?: 1 | 2): Ap
       (doc) =>
         (doc.exportedPath === undefined || typeof doc.exportedPath === 'string') &&
         (doc.sourceRoot === undefined || typeof doc.sourceRoot === 'string') &&
+        (doc.workshop === undefined || validDocumentWorkshop(doc.workshop)) &&
         (doc.exportedRevision === undefined || typeof doc.exportedRevision === 'string'),
     ) &&
     rows(learning, ['id', 'title', 'url', 'summary', 'createdAt']) &&

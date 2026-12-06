@@ -5,7 +5,23 @@ interface Clock {
   cancelDelay: (id: number) => void
 }
 
-/** Acknowledge successful placements only; newer geometry supersedes pending work. */
+
+/**
+ * 创建原生宿主窗口位置同步控制器。
+ *
+ * 在动画帧中读取最新几何并串行发送给原生宿主，仅确认成功的落位结果；
+ * 新几何信息总是取代尚未发送的旧请求，失败时按 150ms/300ms 退避重测（最多重试 2 次）。
+ *
+ * @param options - 放置行为配置。
+ * @param options.read - 读取当前几何信息，返回待发送请求及去重键 key。
+ * @param options.send - 将请求发送给原生宿主，返回异步结果。
+ * @param options.success - 落位成功回调，接收原生返回结果。
+ * @param options.failure - 落位失败回调，接收错误对象。
+ * @param clock - 时钟抽象，默认使用 requestAnimationFrame 与 setTimeout，便于测试注入。
+ * @returns 控制器对象：place() 立即重新测量并放置（重置失败计数）；
+ *          recover() 延迟 120ms 后递增修订号并强制重新落位（原生移动后即使 CSS 边界未变也需要新的放置）；
+ *          dispose() 标记释放并取消所有未完成的帧回调与定时器。
+ */
 export function createNativeHostPlacement<T, R>(options: {
   read: () => { request: T; key: string }
   send: (request: T) => Promise<R>

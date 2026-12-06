@@ -23,6 +23,11 @@
 .self-run-heading>div:first-child { flex:1; }
 .self-run-heading span { color:var(--muted); font-size:11px; }
 .self-candidate-path { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:6px 12px; }
+.self-live-preview { padding:8px 12px; border-block:1px solid var(--line); max-height:230px; overflow:auto; font-size:12px; }
+.self-live-preview summary { cursor:pointer; }
+.self-live-preview p,.self-live-preview small { display:block; margin:7px 0; color:var(--muted); }
+.self-live-preview>div { display:flex; flex-wrap:wrap; gap:7px; }
+.self-live-preview code { display:block; white-space:pre-wrap; overflow-wrap:anywhere; user-select:text; padding:7px; background:var(--panel); }
 .self-iteration-chat { flex:1; position:relative; min-height:300px; }
 .self-iteration-empty { display:flex; flex:1; flex-direction:column; align-items:center; justify-content:center; padding:30px; text-align:center; gap:10px; color:var(--muted); }
 .self-iteration-empty h2 { font-size:18px; color:var(--text); }

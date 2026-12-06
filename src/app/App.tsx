@@ -11,7 +11,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary'
 import { EngineUiBlockedContext } from '@/features/chat/EngineChat'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { readNotification } from '@/features/notifications/work-notifications'
-import { DocumentsPage } from '@/features/documents/Documents'
+import { DocumentWorkbench } from '@/features/documents/DocumentWorkbench'
 import { CreativeWorkspace } from '@/features/creative/CreativeWorkspace'
 import { KnowledgePage } from '@/features/documents/Knowledge'
 import { DocumentLibraryProvider } from '@/features/documents/DocumentLibrary'
@@ -416,26 +416,27 @@ export default function App() {
             update={update}
             report={setNotice}
             initialSelected={openedEntity}
-            initialSessionId={openedSession}
-            onSessionChange={setOpenedSession}
+            initialSessionId={data.workbenchChats?.selections?.brain || ''}
+            onSessionChange={id => update(state => ({ ...state, workbenchChats: { bindings: state.workbenchChats?.bindings || [], selections: { ...state.workbenchChats?.selections, brain: id } } }))}
             onOpen={navigate}
           />
         )}
         {page === 'learning' && <LearningPage {...common} persist={workspace.persist} engine={engine} control={control} initialSelected={openedEntity} />}
-        {page === 'exploration' && <ExplorationPage {...common} persist={workspace.persist} engine={engine} control={control} initialSelected={openedEntity} onSession={openSession} onBrain={id => { setOpenedSession(id); navigate('neural', `session:${id}`) }} />}
+        {page === 'exploration' && <ExplorationPage {...common} persist={workspace.persist} engine={engine} control={control} initialSelected={openedEntity} onSession={openSession} onBrain={id => { update(state => ({ ...state, workbenchChats: { bindings: state.workbenchChats?.bindings || [], selections: { ...state.workbenchChats?.selections, brain: id } } })); navigate('neural', `session:${id}`) }} />}
         {page === 'self-iteration' && <SelfIterationPage data={data} engine={engine} sessions={control.sessions} report={setNotice} onSession={openSession} />}
         {page === 'documents' && (
-          <DocumentsPage
+          <DocumentWorkbench
             {...common}
             initialSelected={openedEntity}
             workspaceDir={boot.workspaceDir}
+            engine={engine}
           />
         )}
         {(page === 'blender' || page === 'drawing') && <CreativeWorkspace data={data} kind={page} engine={engine} onOpen={navigate} report={setNotice} />}
         {page === 'knowledge' && <KnowledgePage {...common} go={navigate} />}
         {page === 'operations' && <OperationsPage {...common} initialSelected={openedEntity} analysisAvailable={native && engine.status === 'running' && engine.connected !== false && !control.busy} onAnalyze={async prompt => { await control.launch(prompt, 'creation'); setNotice('分析任务已提交，请在任务中心或DSH引擎查看结果') }} />}
         {page === 'tasks' && <TasksPage {...common} initialSelected={openedEntity} />}
-        {page === 'review' && <ReviewPage {...common} engine={engine} sessionId={openedSession} onSessionChange={setOpenedSession} />}
+        {page === 'review' && <ReviewPage {...common} engine={engine} sessionId={data.workbenchChats?.selections?.review || ''} onSessionChange={id => update(state => ({ ...state, workbenchChats: { bindings: state.workbenchChats?.bindings || [], selections: { ...state.workbenchChats?.selections, review: id } } }))} />}
         {page === 'chat' && (
           <WorkConversation
             data={data}

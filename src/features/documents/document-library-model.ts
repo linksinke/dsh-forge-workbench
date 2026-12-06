@@ -3,7 +3,7 @@ import type { AppData, Document } from '../../model/index.ts'
 export interface FileEntry { name: string; path: string; directory: boolean; size: number; modifiedAt: number }
 export interface DirectoryListing { directory: string | null; parent: string | null; entries: FileEntry[]; total: number; skipped: number; nextOffset: number | null }
 export interface ReadFile { content: string; revision: string }
-export function isTextFile(path: string) { return /\.(md|markdown|txt|json|csv|tsv|ya?ml|html?|css|scss|tsx?|jsx?|mjs|cjs|py|rs|toml|log|srt|vtt|xml|svg|ini|conf|sh|ps1|sql)$/i.test(path) }
+export function isTextFile(path: string) { return /\.(md|markdown|mmd|txt|json|csv|tsv|ya?ml|html?|css|scss|tsx?|jsx?|mjs|cjs|py|rs|toml|log|srt|vtt|xml|svg|ini|conf|sh|ps1|sql)$/i.test(path) }
 export function isMarkdownFile(path?: string) { return !path || /\.(md|markdown)$/i.test(path) }
 export function filePathKey(path: string) {
   // Windows 路径忽略大小写；POSIX 文件名保持大小写。
@@ -33,6 +33,6 @@ export function importedDocument(state: AppData, file: FileEntry, source: ReadFi
   const existing = state.documents.find(document => document.exportedPath && filePathKey(document.exportedPath) === filePathKey(file.path))
   // 异步磁盘读取期间继续编辑时，原草稿优先。
   if (existing && (!expected || existing.body !== expected.body || existing.exportedRevision !== expected.exportedRevision || existing.title !== expected.title)) return state
-  const document: Document = { id: existing?.id || id, title: existing?.title || file.name, body: source.content, sceneId: existing?.sceneId || state.sceneId, updatedAt: new Date(file.modifiedAt || Date.now()).toISOString(), exportedPath: file.path, exportedRevision: source.revision, sourceRoot: root }
+  const document: Document = { ...existing, id: existing?.id || id, title: existing?.title || file.name, body: source.content, sceneId: existing?.sceneId || state.sceneId, updatedAt: new Date(file.modifiedAt || Date.now()).toISOString(), exportedPath: file.path, exportedRevision: source.revision, sourceRoot: root }
   return { ...state, documents: [document, ...state.documents.filter(value => value.id !== document.id)] }
 }

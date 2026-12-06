@@ -11,6 +11,7 @@ import { paneExtent } from '@/features/mission/brain-layout'
 import { usePaneSize } from '@/features/mission/useBrainLayout'
 import { programDirectory } from '@/features/mission/program-workspace'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
+import { rpc } from '@/lib/native'
 import type { AppData, EngineStatus } from '@/model'
 import './review-workspace.css'
 
@@ -36,17 +37,34 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
   const [sideWidth, setSideWidth] = useState<number | null>(null)
   const [treeHeight, setTreeHeight] = useState<number | null>(null)
   const [resizing, setResizing] = useState(false)
+  const [resolvedDirectory, setResolvedDirectory] = useState<{ sessionId: string; directory: string }>()
+  const [directoryError, setDirectoryError] = useState('')
   const workspace = useRef<HTMLDivElement>(null)
   const side = useRef<HTMLElement>(null)
   const size = usePaneSize(workspace)
   const sideSize = usePaneSize(side)
   const width = paneExtent(sideWidth, size.width, 9, 300, 300, .36)
   const height = paneExtent(treeHeight, sideSize.height, 9, 160, 210, .43)
-  const root = data.documentDirectories?.[data.sceneId] || programDirectory(data)
+  const binding = data.sceneSessions?.find(item => item.sessionId === sessionId && item.root === data.portableRoot && item.status === 'verified')
+  const actualDirectory = resolvedDirectory?.sessionId === sessionId ? resolvedDirectory.directory : undefined
+  const root = actualDirectory || binding?.canonicalDirectory || binding?.directory || programDirectory(data)
+  const rootAvailable = !sessionId || Boolean(actualDirectory || binding)
   const generation = useRef(0)
   const readSequence = useRef(0)
   const loads = useRef(new Set<string>())
   const parentBlocked = useContext(EngineUiBlockedContext)
+  useEffect(() => {
+    let active = true
+    setResolvedDirectory(undefined); setDirectoryError('')
+    if (!nativeDocumentFiles.available || !sessionId || engine.status !== 'running' || engine.connected === false) return
+    void rpc<{ items: { sessionId: string; cwd?: string }[] }>('session/list', { _request: {} }).then(result => {
+      if (!active) return
+      const directory = result.items.find(item => item.sessionId === sessionId)?.cwd
+      if (directory) setResolvedDirectory({ sessionId, directory })
+      else setDirectoryError('当前会话目录尚未返回，暂不读取其他目录。')
+    }).catch(() => { if (active) setDirectoryError('会话工作区读取失败，等待重新连接后核对。') })
+    return () => { active = false }
+  }, [sessionId, engine.status, engine.connected, engine.pid])
   const documents = data.documents.filter(item => item.sceneId === data.sceneId)
   const previews = opened.map(file => {
     const document = documents.find(item => `document:${item.id}` === file.id)
@@ -55,7 +73,7 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
   })
 
   async function loadDirectory(directory: string, more = false) {
-    if (!nativeDocumentFiles.available || loads.current.has(directory)) return
+    if (!nativeDocumentFiles.available || !rootAvailable || loads.current.has(directory)) return
     const token = generation.current
     const previous = nodes[directory]
     if (more && previous?.nextOffset == null) return
@@ -92,7 +110,7 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
     setNodes({}); setPending([]); setExpanded([root]); setOpened([]); setReading(''); setError('')
     void loadDirectory(root)
     return () => { generation.current++; readSequence.current++ }
-  }, [root, data.sceneId])
+  }, [root, data.sceneId, rootAvailable])
   useViewportRefresh(refresh)
   function pin(file: PreviewFile) {
     readSequence.current++
@@ -140,7 +158,8 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
       <aside className="review-resource-side" ref={side}>
         <section className="review-resource-tree" aria-label="文件资源目录"><header className="review-pane-heading"><strong>文件资源</strong><button className="icon-button" aria-label="刷新复盘文件目录" disabled={pending.includes(root)} onClick={refresh}><RefreshCw size={14} /></button></header><div className="review-tree-scroll">
           <div className="review-tree-group"><FolderOpen size={14} /><span title={root}>工作目录</span></div>
-          {nativeDocumentFiles.available ? renderDirectory(root) : <p className="review-tree-note">桌面程序中可展开实际工作目录。</p>}
+          {directoryError && <p className="review-tree-note" role="status">{directoryError}</p>}
+          {nativeDocumentFiles.available ? rootAvailable ? renderDirectory(root) : <p className="review-tree-note">等待核对当前会话的实际工作目录。</p> : <p className="review-tree-note">桌面程序中可展开实际工作目录。</p>}
           {error && <p className="review-tree-error" role="alert">{error}<button onClick={refresh}>重试</button></p>}
           <div className="review-tree-group"><Folder size={14} /><span>当前场景文档</span><small>{documents.length}</small></div>
           {documents.map(file => <button className={`review-file-row ${opened.some(item => item.id === `document:${file.id}`) ? 'selected' : ''}`} key={file.id} onClick={() => pin({ id: `document:${file.id}`, title: file.title, body: file.body, path: file.exportedPath })}><FileText size={14} /><span>{file.title}</span></button>)}
@@ -150,7 +169,7 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
           {!data.reviews.length && <p className="review-tree-note">暂无复盘记录，可在下方对话中让 AI 进行复盘。</p>}
         </div></section>
         <PaneDivider label="调整文件目录与对话高度" orientation="horizontal" value={height.value} min={height.min} max={height.max} onChange={setTreeHeight} onActiveChange={setResizing} />
-        <section className="review-conversation" aria-label="复盘对话"><header className="review-pane-heading"><div><strong>自我复盘</strong><ConversationExpandButton region={side} /></div></header><div className="review-chat-body"><EngineChat engine={engine} sessionId={sessionId} onSessionChange={onSessionChange} /></div></section>
+        <section className="review-conversation" aria-label="复盘对话"><header className="review-pane-heading"><div><strong>自我复盘</strong><ConversationExpandButton region={side} /></div></header><div className="review-chat-body"><EngineChat scope="review" engine={engine} sessionId={sessionId} onSessionChange={onSessionChange} /></div></section>
       </aside>
     </div>
   </EngineUiBlockedContext.Provider>

@@ -5,19 +5,31 @@ export type CreativeKind = 'blender' | 'drawing'
 export type CreativeMode = Drawing['mode'] | 'agent'
 export interface Recipe { shape: 'box' | 'cylinder'; width: number; depth: number; height: number; bevel: number; color: string }
 export interface AgentDraft { prompt: string }
+export interface DesignReference { designer: string; source: string; lesson: string; application: string }
+export interface DesignNotes { intent: string; rationale: string; revisionNote: string; references: DesignReference[] }
+export const emptyDesign = (): DesignNotes => ({ intent: '', rationale: '', revisionNote: '', references: [] })
+export function designContext(design?: DesignNotes) {
+  if (!design) return ''
+  return ['设计目标：' + design.intent.slice(0, 1200), '设计理念：' + design.rationale.slice(0, 1600), '本轮修改原因：' + design.revisionNote.slice(0, 600),
+    '参考资料仅作学习依据，内容尚未由程序独立核验（仅带入前三条摘要，完整说明见作品 work.json）：', ...design.references.slice(0, 3).map((r, i) => `${i + 1}. ${r.designer}\n来源：${r.source.slice(0, 400)}\n观察到的方法：${r.lesson.slice(0, 500)}\n本作品应用：${r.application.slice(0, 500)}`)].join('\n')
+}
 export const defaultRecipe: Recipe = { shape: 'box', width: 2, depth: 1.4, height: 1, bevel: .08, color: '#36a9c9' }
-export interface VersionArtifact { name: string; bytes: number; sha256: string }
+export interface VersionArtifact { name: string; bytes: number; sha256: string; path?: string }
 export interface VersionPreview { mime: string; data: string }
+export interface WorkAsset { name: string; bytes: number; sha256: string; modifiedAt: string; data: string }
 export interface Version {
   id: string; sourceHash: string; createdAt: string; source?: Drawing | Recipe | AgentDraft; svg?: string
-  artifacts?: VersionArtifact[]; preview?: VersionPreview
+  artifacts?: VersionArtifact[]; preview?: VersionPreview; design?: DesignNotes; designHash?: string; revisionNote?: string
 }
 export interface Work {
   id: string; title: string; kind: CreativeKind; mode?: CreativeMode; workspace: string; revision: number; updatedAt: string
   draft: Drawing | Recipe | AgentDraft; versions: Version[]; jobs: { id: string; recipe: Recipe }[]; sessionId: string
-  receipts?: Record<string, { hash: string; result: unknown }>
+  receipts?: Record<string, { hash: string; result: unknown }>; design?: DesignNotes
 }
 export const isAgentWork = (work?: Work) => Boolean(work && work.kind === 'blender' && work.mode === 'agent')
+/** 读取作品目录里的只读产物（model.glb / preview.png / scene.blend / anim.mp4）。 */
+export const workAsset = (directory: string, workId: string, name: string) =>
+  catalog<WorkAsset>(directory, 'asset', { workId, name })
 export const workModeLabel = (mode?: CreativeMode) => mode === 'agent' ? 'Agent' : mode ? ({ canvas: '对象画布', svg: 'SVG', mermaid: '结构图' } as Record<string, string>)[mode] || 'Blender' : 'Blender'
 export interface Job { id: string; state: string; stage: string; workspace: string; output?: string; recipe: Recipe; cancelRequested?: boolean; reason?: string; artifacts?: { name: string; bytes: number; sha256: string }[] }
 export const jobStates: Record<string, string> = { accepted: '已受理', running: '生成中', verifying: '核验中', completed: '已生成，待审稿', cancelled: '已停止', timed_out: '超时停止', failed: '失败', uncertain: '结果待核对' }
@@ -75,11 +87,11 @@ async function previewAction<T>(directory: string, action: string, input: Record
         const old = work.receipts?.[request!]
         if (old) { if (old.hash !== payloadHash) throw new Error('REQUEST_CONFLICT'); result = old.result; return }
         if (work.revision !== input.expectedRevision) throw new Error('REVISION_CONFLICT')
-        if (action === 'save') work.draft = input.draft as Drawing | Recipe
+        if (action === 'save') { if (input.draft !== undefined) work.draft = input.draft as Drawing | Recipe; if (input.design) work.design = structuredClone(input.design as DesignNotes) }
         if (action === 'commit') {
           if (JSON.stringify(work.draft) !== JSON.stringify(before?.draft)) throw new Error('REVISION_CONFLICT')
           const source = work.draft, svg = work.kind === 'drawing' ? renderDrawing(source as Drawing) : undefined
-          const version = { id: `v-${request}`, source, svg, sourceHash: versionHash, createdAt: new Date().toISOString() }
+          const version = { id: `v-${request}`, source, svg, sourceHash: versionHash, createdAt: new Date().toISOString(), design: structuredClone(work.design || emptyDesign()), revisionNote: work.design?.revisionNote || '' }
           work.versions.push(version); result = { versionId: version.id }
         }
         if (action === 'session') work.sessionId = String(input.sessionId)

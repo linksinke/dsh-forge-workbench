@@ -1,6 +1,7 @@
 mod account_balance;
 mod ai_browser;
 mod browser;
+mod blender_shell;
 mod creative;
 mod local_mcp;
 mod document_explorer;
@@ -323,6 +324,11 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             creative::creative_command,
             creative::creative_workspace,
+            blender_shell::blender_shell_open,
+            blender_shell::blender_shell_bounds,
+            blender_shell::blender_shell_visible,
+            blender_shell::blender_shell_state,
+            blender_shell::blender_shell_close,
             local_mcp::local_mcp_control,
             bootstrap,
             factory_preset_context,
@@ -461,6 +467,8 @@ pub fn run() {
         .expect("工作台启动失败");
     app.run(|handle, event| {
         if matches!(event, tauri::RunEvent::Exit) {
+            // 嵌入的 Blender 是独立进程：主窗口退出前收尾，避免留下孤儿进程和编辑锁。
+            blender_shell::shutdown();
             let workbench = handle.state::<Workbench>();
             tauri::async_runtime::block_on(workbench.engine.stop()).ok();
         }

@@ -1,92 +1,28 @@
 /* 面板显示时始终保留显式第二列，顶栏的 -1 才能跨到整个窗口。 */
-.desktop.icon-navigation:not(.inspector-hidden):not(.control-shell) {
-  grid-template-columns: minmax(0, 1fr) 264px;
-}
-.desktop.icon-navigation .topbar {
-  grid-column: 1/-1;
-  grid-row: 1;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) clamp(140px, 19vw, 220px) minmax(0, 1fr);
-  gap: 12px;
-  padding-inline: 18px;
-  min-width: 0;
-  position: relative;
-  z-index: 20;
-}
-
+.desktop.icon-navigation:not(.inspector-hidden):not(.control-shell) {grid-template-columns: minmax(0, 1fr) 264px;}
+.desktop.icon-navigation .topbar {grid-column: 1/-1;grid-row: 1;display: grid;grid-template-columns: minmax(0, 1fr) clamp(140px, 19vw, 220px) minmax(0, 1fr);gap: 12px;padding-inline: 18px;min-width: 0;position: relative;z-index: 20;}
 .topbar-start{display:flex;align-items:center;gap:12px;min-width:0}
 .work-overview{display:flex;align-items:center;gap:2px;flex-shrink:0}
 .work-overview button{display:flex;align-items:center;gap:5px;padding:6px;font-size:11px;white-space:nowrap;color:var(--muted);border-radius:6px}
 .work-overview button:hover:not(:disabled){background:var(--raised);color:var(--text)}
 .work-overview strong{font-weight:500;color:var(--text);font-variant-numeric:tabular-nums}
 .work-overview button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-.ai-site-launchers {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-}
+.ai-site-launchers {display: flex;align-items: center;gap: 4px;min-width: 0;overflow-x: auto;overflow-y: hidden;scrollbar-width: none;}
 .ai-site-launchers::-webkit-scrollbar{display:none}
 .topbar-scene{min-width:0;width:100%}
 .topbar-scene .header-scene-switch{width:100%}
 .ai-site-launchers img{width:22px;height:22px;object-fit:contain;border-radius:5px;flex-shrink:0}
 .ai-site-launchers button[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--text)}
-
-.ai-site-launchers button {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px;
-  min-width:34px;
-  min-height:34px;
-  flex-shrink: 0;
-  border: 1px solid transparent;
-  border-radius: 6px;
-  color: var(--muted);
-  font-size: 11px;
-  white-space: nowrap;
-}
-
-.ai-site-launchers button:hover:not(:disabled) {
-  color: var(--text);
-  background: var(--raised);
-  border-color: var(--line);
-}
-
-.ai-site-launchers button:focus-visible,
-.top-actions .icon-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-
-.desktop .top-actions {
-  flex-shrink: 0;
-  justify-self: end;
-  gap: 8px;
-  min-width:0;
-}
+.ai-site-launchers button {display: flex;align-items: center;gap: 6px;padding: 5px;min-width:34px;min-height:34px;flex-shrink: 0;border: 1px solid transparent;border-radius: 6px;color: var(--muted);font-size: 11px;white-space: nowrap;}
+.ai-site-launchers button:hover:not(:disabled) {color: var(--text);background: var(--raised);border-color: var(--line);}
+.ai-site-launchers button:focus-visible,.top-actions .icon-button:focus-visible {outline: 2px solid var(--accent);outline-offset: 1px;}
+.desktop .top-actions {flex-shrink: 0;justify-self: end;gap: 8px;min-width:0;}
 .desktop .top-actions .icon-button{width:28px;height:28px;flex-shrink:0}
-
-.desktop .top-actions .settings-trigger.active {
-  color: var(--accent);
-  background: var(--accent-soft);
-  box-shadow: inset 0 -2px 0 var(--accent);
-}
-
-@media(max-width:1100px){
-  .desktop.icon-navigation .topbar{padding-inline:14px;gap:10px}
-}
+.desktop .top-actions .settings-trigger.active {color: var(--accent);background: var(--accent-soft);box-shadow: inset 0 -2px 0 var(--accent);}
+@media(max-width:1100px){.desktop.icon-navigation .topbar{padding-inline:14px;gap:10px}}
 @media(max-width:1249px){.work-overview button>span{display:none}.topbar-start{gap:8px}}
 @media(max-width:700px){.desktop.icon-navigation .topbar{padding-inline:8px;gap:6px;grid-template-columns:minmax(0,1fr) 140px minmax(0,1fr)}.desktop .top-actions{gap:3px}.desktop .top-actions .icon-button{width:24px}.ai-site-launchers{gap:1px}.ai-site-launchers button{min-width:28px;padding:3px}}
-
-.header-scene-switch {
-  position: relative;
-  justify-self: center;
-  width: clamp(140px, 19vw, 220px);
-}
+.header-scene-switch {position: relative;justify-self: center;width: clamp(140px, 19vw, 220px);}
 
 .header-scene-trigger {
   display: flex;
@@ -133,97 +69,21 @@
   background: var(--panel);
   box-shadow: var(--shadow);
 }
-
-.header-scene-list button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 10px;
-  border-radius: 6px;
-  text-align: left;
-  font-size: 12px;
-}
-
-.header-scene-list button:hover,
-.header-scene-list button.selected {
-  background: var(--raised);
-}
-
-.header-scene-list button > span {
-  flex: 1;
-  overflow-wrap: anywhere;
-}
-
-.header-scene-list i {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.header-scene-list .header-scene-create {
-  margin-top: 5px;
-  border-top: 1px solid var(--line);
-  border-radius: 0 0 6px 6px;
-  color: var(--accent);
-}
-
-.desktop .statusbar .status-engine {
-  margin-left: auto;
-  flex-shrink: 0;
-  font-size: 9px;
-  white-space: nowrap;
-}
-
-.desktop .statusbar .status-engine i {
-  background: var(--muted);
-  box-shadow: none;
-}
-
-.desktop .statusbar .status-engine.online i {
-  background: var(--accent);
-  box-shadow: var(--glow);
-}
-
-.desktop .statusbar .status-engine.starting i {
-  background: #d3a844;
-}
-
-.desktop .statusbar .status-engine.error i {
-  background: #df6579;
-}
-
-.statusbar .scene-panel-toggle {
-  margin-left: auto;
-  width: 25px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  color: var(--muted);
-  border-radius: 4px;
-}
-.statusbar .scene-panel-toggle:hover,
-.statusbar .scene-panel-toggle[aria-expanded=true] {
-  background: var(--raised);
-  color: var(--accent);
-}
-.statusbar .scene-panel-toggle:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
+.header-scene-list button {display: flex;align-items: center;gap: 10px;width: 100%;padding: 11px 10px;border-radius: 6px;text-align: left;font-size: 12px;}
+.header-scene-list button:hover,.header-scene-list button.selected {background: var(--raised);}
+.header-scene-list button > span {flex: 1;overflow-wrap: anywhere;}
+.header-scene-list i {width: 7px;height: 7px;border-radius: 50%;flex-shrink: 0;}
+.header-scene-list .header-scene-create {margin-top: 5px;border-top: 1px solid var(--line);border-radius: 0 0 6px 6px;color: var(--accent);}
+.desktop .statusbar .status-engine {margin-left: auto;flex-shrink: 0;font-size: 9px;white-space: nowrap;}
+.desktop .statusbar .status-engine i {background: var(--muted);box-shadow: none;}
+.desktop .statusbar .status-engine.online i {background: var(--accent);box-shadow: var(--glow);}
+.desktop .statusbar .status-engine.starting i {background: #d3a844;}
+.desktop .statusbar .status-engine.error i {background: #df6579;}
+.statusbar .scene-panel-toggle {margin-left: auto;width: 25px;height: 22px;display: inline-flex;align-items: center;justify-content: center;flex-shrink: 0;color: var(--muted);border-radius: 4px;}
+.statusbar .scene-panel-toggle:hover,.statusbar .scene-panel-toggle[aria-expanded=true] {background: var(--raised);color: var(--accent);}
+.statusbar .scene-panel-toggle:focus-visible {outline: 2px solid var(--accent);outline-offset: -2px;}
 .desktop .statusbar .scene-panel-toggle + .status-engine { margin-left: 9px; }
 /* 图标侧栏节省的空间足够显示面板，开合由同一状态决定。 */
 .desktop.icon-navigation:not(.inspector-hidden) .inspector { display: flex; padding-top: 24px; }
-
-:root[data-theme="light"] .desktop.icon-navigation .topbar {
-  background: linear-gradient(90deg,#eefbfc 0%,#e5f5f7 54%,#edf9fa 100%);
-  border-bottom-color: #b8d8df;
-  box-shadow: 0 1px 0 #ffffffa8;
-}
-:root[data-theme="light"] .header-scene-trigger {
-  background: #f8fdfdcc;
-  border-color: #b2d4dc;
-}
+:root[data-theme="light"] .desktop.icon-navigation .topbar {background: linear-gradient(90deg,#eefbfc 0%,#e5f5f7 54%,#edf9fa 100%);border-bottom-color: #b8d8df;box-shadow: 0 1px 0 #ffffffa8;}
+:root[data-theme="light"] .header-scene-trigger {background: #f8fdfdcc;border-color: #b2d4dc;}

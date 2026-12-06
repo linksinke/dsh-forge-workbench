@@ -186,6 +186,7 @@ fn prepare(project: Project, run_id: &str, goal: &str, mode: &str) -> Result<Val
 pub async fn self_iteration(webview: tauri::Webview, workbench: tauri::State<'_, crate::Workbench>, action: String, project: Option<Project>, run_id: Option<String>, goal: Option<String>, mode: Option<String>) -> Result<Value, String> {
     if webview.label() != "main" { return Err("仅主工作台可准备自我研发任务".into()); }
     let root = workbench.paths.root.clone();
+    let node = workbench.paths.component("node").join(if cfg!(windows) { "node.exe" } else { "bin/node" });
     tauri::async_runtime::spawn_blocking(move || {
         let _guard = PREPARING.lock().map_err(|_| "自我研发准备锁不可用")?;
         match action.as_str() {
@@ -195,6 +196,30 @@ pub async fn self_iteration(webview: tauri::Webview, workbench: tauri::State<'_,
             }
             "configure" => configure(project.ok_or("请填写三个工程目录")?).map(|value| json!(value)),
             "prepare" => prepare(project.ok_or("尚未绑定工程")?, &run_id.ok_or("缺少迭代标识")?, &goal.ok_or("请填写优化目标")?, &mode.ok_or("缺少迭代模式")?),
+            "preview-prepare" | "preview-status" | "preview-sync" | "preview-rollback" => {
+                let project = validate(project.ok_or("尚未绑定工程")?)?;
+                let id = run_id.ok_or("缺少迭代标识")?;
+                if id.is_empty() || id.len() > 80 || !id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-') { return Err("无效的迭代标识".into()); }
+                let record = project.control.join("runs").join(&id);
+                let receipt = read_json(&record.join("prepared.json"))?;
+                if receipt["directory"] != json!(project.build.join("development/self-iteration").join(&id)) { return Err("候选记录与工程不匹配".into()); }
+                let binding = project.control.join("project.json");
+                if read_json(&binding)?["binding"] != json!(project) { return Err("请先保存有效工程绑定".into()); }
+                let script = project.source.join("scripts/live-preview.mjs");
+                no_links(&script)?; no_links(&node)?;
+                let mut command = std::process::Command::new(node);
+                command.arg(script).arg(action.trim_start_matches("preview-")).arg(binding).arg(&id);
+                #[cfg(windows)]
+                { use std::os::windows::process::CommandExt; command.creation_flags(0x08000000); }
+                let output = command.output().map_err(|_| "实时预览工具无法启动，请确认新版脚本和Node运行库")?;
+                if !output.status.success() {
+                    let error = String::from_utf8_lossy(&output.stderr);
+                    let code = error.lines().filter(|line| line.starts_with("PREVIEW_")).last().unwrap_or("PREVIEW_OPERATION_FAILED");
+                    return Err(format!("实时预览未完成：{}；候选与检查点已保留", code.chars().take(600).collect::<String>()));
+                }
+                if output.stdout.len() > 1024 * 1024 { return Err("实时预览回执过大".into()); }
+                serde_json::from_slice(&output.stdout).map_err(|_| "实时预览回执无效".into())
+            }
             _ => Err("未知自我研发动作".into()),
         }
     }).await.map_err(|_| "自我研发准备任务未完成")?

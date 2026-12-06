@@ -3,9 +3,11 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { ArrowDownToLine, Code2, Columns2, Eye, FileText, Folder, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { AddButton, Button, Empty, dateLabel } from '@/components/ui'
-import { fileName, now, uid, type AppData, type Document } from '@/model'
+import { fileName, now, uid, type AppData } from '@/model'
 import { nativeDocumentFiles, useDocumentLibrary } from './DocumentLibrary'
 import { documentRevision, filePathKey, importedDocument, isMarkdownFile, isTextFile, type FileEntry } from './document-library-model'
+import { DocumentCode, DocumentGraphics, DocumentProcessing, DocumentRationale, DocumentVersions } from './DocumentWorkshop'
+import { assertDocumentStateBudget, type WorkshopDocument } from './document-workshop-model'
 import './documents.css'
 
 interface Props { data: AppData; update: (fn: (s: AppData) => AppData) => void; report: (s: string) => void }
@@ -18,19 +20,51 @@ export function DocumentsPage({ data, update, report, workspaceDir, initialSelec
   const [opening, setOpening] = useState('')
   const [filter, setFilter] = useState('')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [tab, setTab] = useState<'text' | 'graphics' | 'versions'>('text')
+  const editor = useRef<HTMLTextAreaElement>(null)
   const reading = useRef(0)
   const saving = useRef(false)
   const listScroll = useRef<HTMLDivElement>(null)
   const currentData = useRef(data)
   currentData.current = data
-  const doc = data.documents.find(value => value.id === selected) || data.documents[0]
+  const doc: WorkshopDocument | undefined = data.documents.find(value => value.id === selected) || data.documents[0]
   const folderMode = Boolean(library?.folderMode)
   const files = library?.listing?.entries || []
   useEffect(() => { if (initialSelected) { setSelected(initialSelected); setFilter(''); library?.showWorkbench() } }, [initialSelected, library?.showWorkbench])
   useEffect(() => { reading.current++; setOpening(''); setFilter(''); if (listScroll.current) listScroll.current.scrollTop = 0 }, [library?.directory, folderMode])
   useEffect(() => { setConfirmDelete(false) }, [doc?.id])
   useEffect(() => () => { reading.current++ }, [])
-  const edit = (value: Partial<Document>) => update(state => ({ ...state, documents: state.documents.map(item => item.id === doc?.id ? { ...item, ...value, updatedAt: now() } : item) }))
+  const edit = (value: Partial<WorkshopDocument>) => update(state => ({ ...state, documents: state.documents.map(item => item.id === doc?.id ? { ...item, ...value, updatedAt: now() } : item) }))
+  const commitDocument = async (change: (value: WorkshopDocument) => WorkshopDocument) => {
+    const id = doc?.id
+    const apply = (state: AppData) => {
+      if (!state.documents.some(item => item.id === id)) throw new Error('文档已移除，版本操作已取消')
+      const next = { ...state, documents: state.documents.map(item => item.id === id ? change(item) : item) }
+      assertDocumentStateBudget(next)
+      return next
+    }
+    if (library) await library.persist(apply)
+    else update(apply)
+  }
+  const exportWorkshopFile = async (content: string, extension: 'svg' | 'json', suffix: string) => {
+    if (!doc || !api.available) throw new Error('请在桌面程序中导出文件')
+    const root = folderMode && library ? library.directory : workspaceDir.replace(/[\\/]+$/, '') + '/文档产物'
+    const path = root.replace(/[\\/]+$/, '') + '/' + fileName(doc.title) + '-' + suffix + '-' + uid().slice(0, 8) + '.' + extension
+    if (library) await library.persist(state => state)
+    await api.write(path, content)
+    library?.refresh()
+    report('已导出 ' + path)
+  }
+  const focusLine = (line: number) => {
+    setMode('split')
+    requestAnimationFrame(() => {
+      const textarea = editor.current
+      if (!textarea || !doc) return
+      const offset = doc.body.split('\n').slice(0, line - 1).reduce((total, value) => total + value.length + 1, 0)
+      textarea.focus(); textarea.setSelectionRange(offset, offset)
+      textarea.scrollTop = (line - 1) * (parseFloat(getComputedStyle(textarea).lineHeight) || 22)
+    })
+  }
   const create = () => {
     const id = uid()
     const root = folderMode ? library?.directory : undefined
@@ -116,7 +150,9 @@ export function DocumentsPage({ data, update, report, workspaceDir, initialSelec
         {doc ? <>
           <div className="editor-top"><input className="document-title" aria-label="文档标题" value={doc.title} onChange={event => edit({ title: event.target.value })} /><div className="row"><div className="segmented">{([{ id: 'edit', icon: <Code2 size={15} />, title: '编辑' }, { id: 'split', icon: <Columns2 size={15} />, title: '分栏' }, { id: 'preview', icon: <Eye size={15} />, title: '预览' }] as const).map(item => <button key={item.id} title={item.title} className={mode === item.id ? 'active' : ''} onClick={() => setMode(item.id)}>{item.icon}</button>)}</div><Button onClick={() => { void exportDocument() }} disabled={busy || !api.available}><ArrowDownToLine size={15} />{busy ? '保存中' : doc.exportedPath ? '保存文件' : '导出 .md'}</Button></div></div>
           {doc.exportedPath && <p className="document-file-path" title={doc.exportedPath}>{doc.exportedPath}</p>}
-          <div className={'editor-workspace ' + mode}>{mode !== 'preview' && <textarea className="markdown-editor" aria-label="文档正文" spellCheck={false} placeholder={'# 开始写作\n\n用 Markdown 组织你的想法…'} value={doc.body} onChange={event => edit({ body: event.target.value })} />}{mode !== 'edit' && (isMarkdownFile(doc.exportedPath) ? <article className="markdown-preview"><ReactMarkdown remarkPlugins={[remarkGfm]}>{doc.body || '*这里会显示文档预览*'}</ReactMarkdown></article> : <pre className="document-plain-preview">{doc.body || '文件内容为空'}</pre>)}</div>
+          <div className="document-workshop-tabs" role="group" aria-label="文档工坊功能">{([{ id: 'text', title: '文档编辑' }, { id: 'graphics', title: '图形绘制' }, { id: 'versions', title: '版本演进' }] as const).map(item => <button key={item.id} aria-pressed={tab === item.id} onClick={() => setTab(item.id)}>{item.title}</button>)}<span>草稿持续保存 · 正文与图稿共同迭代</span></div>
+          <DocumentRationale document={doc} edit={edit} />
+          {tab === 'text' ? <><DocumentProcessing document={doc} edit={edit} focusLine={focusLine} /><div className={'editor-workspace ' + mode}>{mode !== 'preview' && <textarea ref={editor} className="markdown-editor" aria-label="文档正文" spellCheck={false} placeholder={'# 开始写作\n\n用 Markdown 组织你的想法…'} value={doc.body} onChange={event => edit({ body: event.target.value })} />}{mode !== 'edit' && (isMarkdownFile(doc.exportedPath) ? <article className="markdown-preview"><ReactMarkdown remarkPlugins={[remarkGfm]} components={{ code: DocumentCode }}>{doc.body || '*这里会显示文档预览*'}</ReactMarkdown></article> : <pre className="document-plain-preview">{doc.body || '文件内容为空'}</pre>)}</div></> : tab === 'graphics' ? <DocumentGraphics key={doc.id} document={doc} edit={edit} exportGraphic={svg => exportWorkshopFile(svg, 'svg', '图稿')} /> : <DocumentVersions key={doc.id} document={doc} current={() => currentData.current.documents.find(item => item.id === doc.id)} commit={commitDocument} report={report} exportArchive={archive => exportWorkshopFile(archive, 'json', '版本档案')} />}
           <footer className="editor-footer"><span>{doc.body.length} 字符 · {isMarkdownFile(doc.exportedPath) ? 'Markdown' : '文本'}</span>{confirmDelete ? <span className="row"><span>从工作台移除？</span><Button variant="danger" onClick={() => { update(state => ({ ...state, documents: state.documents.filter(item => item.id !== doc.id) })); setConfirmDelete(false) }}>确认移除</Button><Button onClick={() => setConfirmDelete(false)}>保留</Button></span> : <button className="icon-button" title={doc.exportedPath ? '从工作台移除此文档，不删除源文件' : '删除文档'} onClick={() => setConfirmDelete(true)}><Trash2 size={14} /></button>}</footer>
         </> : <Empty icon={folderMode ? <Folder size={32} /> : <FileText size={32} />} title={folderMode ? '选择左侧文件开始编辑' : '开始一份新的作品'} text={folderMode ? '目录文件按需读取，可编辑文本；右侧切换目录，左侧自动更新。' : '写方案、学习笔记、工作记录或 Markdown 图稿源文件。'} action={<AddButton onClick={create}>创建文档</AddButton>} />}
       </section>

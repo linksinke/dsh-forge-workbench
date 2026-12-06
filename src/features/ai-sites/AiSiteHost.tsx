@@ -18,7 +18,20 @@ function synchronize(request: Request) {
   return result
 }
 
-/** 子网页不拥有工作台 IPC；只回传地址与标题，遮挡与尺寸沿用全局宿主规则。 */
+
+
+/**
+ * 在工作台内嵌托管指定 AI 站点的原生网页视图。
+ *
+ * 子网页不拥有工作台 IPC；组件只通过 `ai_browser_sync` 上报站点、可见性与
+ * 位置边界，并监听 `forge:ai-site-url` 回传地址与标题。工作面被遮挡时隐藏
+ * 原生视图，卸载时兜底同步为不可见，避免残留窗口。
+ *
+ * @param props.site 目标 AI 站点标识
+ * @param props.navigation 外部发起的导航动作（跳转、后退、前进、刷新）
+ * @param props.onLocation 原生视图地址或标题变化时的回调
+ * @returns 承载原生视图的宿主容器；未就绪或失败时展示加载与重试状态
+ */
 export function AiSiteHost({ site, navigation, onLocation }: { site: AiSiteId; navigation?: SiteNavigation; onLocation: (value: SiteLocation) => void }) {
   const blocked = useContext(EngineUiBlockedContext)
   const host = useRef<HTMLDivElement>(null)

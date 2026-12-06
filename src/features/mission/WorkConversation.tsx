@@ -84,14 +84,14 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
   const autoCreate = useRef('')
   useEffect(() => {
     const directory=programDirectory(data)
-    if (!native || engine.status !== 'running' || sessionSnapshot && !sessionSnapshot.loaded || !data.programWorkspace?.workspaceId || sessionId || autoCreate.current === directory || defaultBrainSession(sessions,directory)) return
+    if (!native || engine.status !== 'running' || sessionSnapshot && !sessionSnapshot.loaded || !data.programWorkspace?.workspaceId || sessionId || autoCreate.current === directory || !fullPage && defaultBrainSession(sessions,directory)) return
     autoCreate.current=directory
-    void tracking.createSession(scene.id).then(result=>{if(currentScene.current===scene.id)onSessionChange(result.sessionId)}).catch(reason=>report(String(reason)))
+    void tracking.createSession(scene.id, undefined, fullPage ? 'workbench-chat' : undefined).then(result=>{if(currentScene.current===scene.id)onSessionChange(result.sessionId)}).catch(reason=>report(String(reason)))
   }, [sessionId, engine.status, sessionSnapshot?.loaded, data.programWorkspace?.workspaceId, data.programWorkspace?.directory, sessions])
 
   useEffect(() => {
     if (!sessionId) {
-      const id = defaultBrainSession(sessions, programDirectory(data))
+      const id = fullPage ? data.workbenchChats?.selections?.chat : defaultBrainSession(sessions, programDirectory(data))
       if (id) onSessionChange(id)
     }
   }, [sessions, data.programWorkspace?.directory, data.portableRoot, sessionId, onSessionChange])
@@ -177,7 +177,7 @@ export function WorkConversation({ data, scene, engine, sessions, sessionSnapsho
           <div className="brain-session-context" title={currentDirectory || (sessionId ? '正在读取原会话目录' : programDirectory(data))}>{sessionId ? `${bindingLabel(data, scene.id, sessionId, currentDirectory)} · ${currentDirectory || '正在读取'}` : `新会话目录 · ${programDirectory(data)}`}</div>
           {fullPage && <div className="ledger-toggle-row"><button aria-expanded={ledgerOpen} onClick={() => setLedgerOpen(v => !v)}>消息与问题{ledgerOpen ? ' · 收起' : ' · 展开'}</button></div>}
           {fullPage && ledgerOpen && <div className="conversation-ledger"><WorkLedgerPanel data={data} sessionId={sessionId} engine={engine} report={report} /></div>}
-          <div className="brain-chat-body">{native && !sessionId && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23}/><strong>正在准备程序工作区对话</strong><span>先核对工作区与已有会话；创建失败可点击“新一轮”重试。</span></div> : sessionId && !current && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23} /><strong>正在读取所选官方会话</strong><span>{fullPage ? '会话确认后在此显示；也可打开其他已有对话。' : '会话确认后在此显示，可从用量追踪选择其他会话。'}</span></div> : <EngineChat engine={engine} sessionId={sessionId} onSessionChange={acceptOfficialSession} visible={!collapsed} compact={!fullPage} hideHeader={!fullPage} />}</div>
+          <div className="brain-chat-body">{native && !sessionId && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23}/><strong>正在准备程序工作区对话</strong><span>先核对工作区与已有会话；创建失败可点击“新一轮”重试。</span></div> : sessionId && !current && engine.status === 'running' ? <div className="brain-empty" role="status"><MessageSquare size={23} /><strong>正在读取所选官方会话</strong><span>{fullPage ? '会话确认后在此显示；也可打开其他已有对话。' : '会话确认后在此显示，可从用量追踪选择其他会话。'}</span></div> : <EngineChat scope={fullPage ? 'chat' : 'brain'} engine={engine} sessionId={sessionId} onSessionChange={acceptOfficialSession} visible={!collapsed} compact={!fullPage} hideHeader={!fullPage} />}</div>
           {sessionId && <footer className="brain-session-meter" title={currentReading?.error || '官方持久日志累计用量；解码速度由 decodeTokens / decodeMs 计算'}><span>{formatUsage(meter.turns)} 轮 · {formatUsage(meter.steps)} 步</span><span>{formatUsage(meter.total)} tok</span><span>{meter.speed === undefined ? '— tok/s' : `${meter.speed.toFixed(1)} tok/s`}</span>{currentReading?.error && <span className="stale">旧值</span>}</footer>}
         </section>
       </aside>

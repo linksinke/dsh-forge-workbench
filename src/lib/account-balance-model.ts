@@ -94,7 +94,6 @@ function sumDecimals(values: string[]) {
 }
 
 
-
 /**
  * 合并多账户余额，按币种汇总为展示用的钱包列表。
  *

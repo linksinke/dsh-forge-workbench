@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createHash } from 'node:crypto'
 
 const root = path.dirname(fileURLToPath(import.meta.url))
 
@@ -17,7 +18,10 @@ export default defineConfig(({ mode }) => {
     throw new Error('VITE_DSH_PREVIEW_ROOT 必须是无上级跳转的合成预览根')
   }
   return {
-    plugins: [react()],
+    plugins: [react(), { name: 'forge-development-identity', configureServer(server) {
+      const identity = createHash('sha256').update(process.platform === 'win32' ? root.replaceAll('\\', '/').toLowerCase() : root).digest('hex')
+      server.middlewares.use((_request, response, next) => { response.setHeader('X-DSH-Forge-Source', identity); next() })
+    } }],
     clearScreen: false,
     resolve: {
       alias: {

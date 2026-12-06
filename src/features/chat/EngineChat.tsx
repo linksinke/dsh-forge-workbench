@@ -9,11 +9,13 @@ import { createNativeHostPlacement } from '@/lib/native-host-placement'
 import { observeNativeHost } from '@/lib/native-host-events'
 import { engineRefreshEvent, viewDataRefreshEvent } from '@/lib/viewport-refresh'
 import { createHoldSpeech, type SpeechAction, type SpeechFrame } from './hold-speech'
+import { ownedSession, type EngineUiSelection } from './engine-ui-ownership'
+import { ChatWorkspaceBar, useChatWorkspace } from './ChatWorkspaceBar'
 import './engine-chat.css'
 
 export const EngineUiBlockedContext = createContext(false)
-interface UiRequest { owner: string; visible: boolean; bounds?: InlineBounds; sessionId?: string; reload?: boolean; compact?: boolean; hideHeader?: boolean }
-// 全页和大脑右栏共用一个原生页面，串行接管，避免旧宿主晚到的隐藏请求。
+interface UiRequest { owner: string; scope: string; visible: boolean; bounds?: InlineBounds; sessionId?: string; reload?: boolean; compact?: boolean; hideHeader?: boolean }
+// Placement is serialized; workbenches own independent native pages and selection state.
 let queue: Promise<unknown> = Promise.resolve()
 const synchronize = (request: UiRequest) => {
   const result = queue.catch(() => undefined).then(() => call('engine_ui_sync', { request }))
@@ -22,6 +24,7 @@ const synchronize = (request: UiRequest) => {
 }
 
 interface Props {
+  scope?: string
   engine: EngineStatus
   sessionId?: string
   visible?: boolean
@@ -31,14 +34,16 @@ interface Props {
 }
 
 /** 官方完整 UI 的原生挂载区域，不使用 iframe，也不另建窗口。 */
-export function EngineChat({ engine, sessionId = '', visible = true, compact = true, hideHeader = true, onSessionChange }: Props) {
+export function EngineChat({ engine, scope = 'console', sessionId = '', visible = true, compact = true, hideHeader = true, onSessionChange }: Props) {
+  const workspace = useChatWorkspace(scope, sessionId)
+  const effectiveSession = workspace.binding?.status === 'verified' ? workspace.binding.sessionId : sessionId || workspace.savedSelection || ''
   const blocked = useContext(EngineUiBlockedContext)
   const host = useRef<HTMLDivElement>(null)
   const owner = useRef(crypto.randomUUID()).current
   const callback = useRef(onSessionChange)
   callback.current = onSessionChange
   const selected = useRef(sessionId)
-  selected.current = sessionId
+  selected.current = effectiveSession
   const placeCurrent = useRef(() => {})
   const reloadWanted = useRef(false)
   const refreshSequence = useRef(0)
@@ -46,7 +51,8 @@ export function EngineChat({ engine, sessionId = '', visible = true, compact = t
   const [ready, setReady] = useState(false)
   const [revision, setRevision] = useState(0)
   const available = native && engine.status === 'running' && visible && !blocked
-  useEffect(() => { placeCurrent.current() }, [sessionId])
+  const active = useRef(available); active.current = available
+  useEffect(() => { placeCurrent.current() }, [effectiveSession])
   useEffect(() => {
     if (!available || !ready) return
     let disposed = false
@@ -60,12 +66,14 @@ export function EngineChat({ engine, sessionId = '', visible = true, compact = t
         return call('speech_recognize', { runId, onEvent: channel })
       },
     })
-    void listen<SpeechAction>('forge:engine-ui-speech', event => speech.action(event.payload))
+    void listen<SpeechAction & { owner?: string; scope?: string }>('forge:engine-ui-speech', event => {
+      if (active.current && event.payload.owner === owner && event.payload.scope === scope) speech.action(event.payload)
+    })
       .then(dispose => { if (disposed) dispose(); else off = dispose }).catch(value => setError(String(value)))
     const hidden = () => { if (document.hidden) speech.cancel() }
     document.addEventListener('visibilitychange', hidden)
     return () => { disposed = true; off?.(); speech.dispose(); document.removeEventListener('visibilitychange', hidden) }
-  }, [available, ready, sessionId, owner, revision])
+  }, [available, ready, sessionId, owner, scope, revision])
   useEffect(() => {
     if (!available) return
     const reload = () => { reloadWanted.current = true; refreshSequence.current++; placeCurrent.current() }
@@ -78,16 +86,17 @@ export function EngineChat({ engine, sessionId = '', visible = true, compact = t
     if (!native) return
     let disposed = false
     let off: (() => void) | undefined
-    void listen<string>('forge:engine-ui-session', event => {
-      if (!disposed && typeof event.payload === 'string') callback.current?.(event.payload)
+    void listen<EngineUiSelection>('forge:engine-ui-session', event => {
+      const id = ownedSession(event.payload, owner, scope, active.current)
+      if (!disposed && id && !workspace.binding) { callback.current?.(id); void workspace.remember(id).catch(reason => setError(String(reason))) }
     }).then(dispose => { if (disposed) dispose(); else off = dispose }).catch(value => setError(String(value)))
     return () => { disposed = true; off?.() }
-  }, [])
+  }, [owner, scope, workspace.binding?.id])
 
   useEffect(() => {
     if (!native) return
     if (!available) {
-      void synchronize({ owner, visible: false }).catch(value => setError(String(value)))
+      void synchronize({ owner, scope, visible: false }).catch(value => setError(String(value)))
       return
     }
     const element = host.current
@@ -97,14 +106,19 @@ export function EngineChat({ engine, sessionId = '', visible = true, compact = t
     const placement = createNativeHostPlacement({
       read: () => {
         const bounds = inlineHostBounds(element)
-        const request = { owner, visible: Boolean(bounds) && !document.hidden, bounds, sessionId: selected.current || undefined, reload: reloadWanted.current || undefined, compact, hideHeader }
+        const request = { owner, scope, visible: Boolean(bounds) && !document.hidden, bounds, sessionId: selected.current || undefined, reload: reloadWanted.current || undefined, compact, hideHeader }
         return { request, key: JSON.stringify([request, refreshSequence.current]) }
       },
       send: request => {
         if (request.reload) reloadWanted.current = false
         return synchronize(request)
       },
-      success: () => { setReady(true); setError('') },
+      success: result => {
+        const value = result as { scope?: string; owner?: string; sessionId?: string; visible?: boolean }
+        if (value.visible && (value.scope !== scope || value.owner !== owner)) throw new Error('当前原生壳尚不支持隔离对话，请构建一次新版壳后使用')
+        setReady(true); setError('')
+        if (!selected.current && value.sessionId && active.current) callback.current?.(value.sessionId)
+      },
       failure: value => setError(String(value)),
     })
     placeCurrent.current = placement.place
@@ -113,11 +127,12 @@ export function EngineChat({ engine, sessionId = '', visible = true, compact = t
       placement.dispose()
       unobserve()
       placeCurrent.current = () => {}
-      void synchronize({ owner, visible: false }).catch(() => undefined)
+      void synchronize({ owner, scope, visible: false }).catch(() => undefined)
     }
-  }, [available, engine.pid, owner, revision, compact, hideHeader])
+  }, [available, engine.pid, owner, scope, revision, compact, hideHeader])
 
   return <div className="engine-chat-host">
+    <ChatWorkspaceBar scope={scope} sourceSession={sessionId} effectiveSession={effectiveSession} connected={native && engine.status === 'running' && engine.connected !== false} workspace={workspace}/>
     <div className="engine-chat-surface" ref={host} aria-label="内嵌 DeepSeek Harness 官方对话">
     {(!ready || error || engine.status !== 'running') && <div className="engine-chat-state" role="status">
       {engine.status === 'starting' || (available && !error) ? <LoaderCircle size={25} className="spin" /> : <MessageSquare size={25} />}

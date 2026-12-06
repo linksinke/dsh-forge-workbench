@@ -1,5 +1,5 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { CodeXml, FolderOpen, Play, Settings2 } from 'lucide-react'
+import { CodeXml, FolderOpen, Play, Settings2, RefreshCw, Undo2 } from 'lucide-react'
 import { EngineChat, EngineUiBlockedContext } from '../chat/EngineChat'
 import { useTracking } from '../mission/WorkTracking'
 import { messageKey, messagePhases } from '../mission/work-ledger'
@@ -9,12 +9,15 @@ import { now, uid, type AppData, type EngineStatus } from '../../model'
 import { iterationService, reserveIteration, type IterationProject, type IterationRun, type PreparedIteration } from './self-iteration'
 import './self-iteration.css'
 
+interface LivePreview { prepared: boolean; directory: string; source?: string; checkpoints?: { id: string; action: string; at: string; changed: number }[]; changed?: number }
+
 export function SelfIterationPage({ data, engine, sessions, report, onSession }: { data: AppData; engine: EngineStatus; sessions: EngineSession[]; report: (text: string) => void; onSession: (id: string) => void }) {
   const tracking = useTracking()
   const parentBlocked = useContext(EngineUiBlockedContext)
   const [project, setProject] = useState<IterationProject | undefined>(data.selfIteration?.project)
   const [settings, setSettings] = useState(!data.selfIteration?.project), [goal, setGoal] = useState(''), [mode, setMode] = useState<IterationRun['mode']>('change')
   const [selected, setSelected] = useState(data.selfIteration?.runs[0]?.id || ''), [error, setError] = useState(''), [busy, setBusy] = useState(false)
+  const [preview, setPreview] = useState<LivePreview>()
   const locked = useRef(false), mounted = useRef(true)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => {
@@ -45,6 +48,17 @@ export function SelfIterationPage({ data, engine, sessions, report, onSession }:
     report('迭代目标已投递，执行和验证结果以专用会话为准')
   }
   const runs = data.selfIteration?.runs || [], run = runs.find(item => item.id === selected)
+  useEffect(() => {
+    let active = true; setPreview(undefined)
+    if (native && run?.directory) void call<LivePreview>('self_iteration', { action: 'preview-status', project: run.project, runId: run.id }).then(value => { if (active) setPreview(value) }).catch(reason => { if (active) setError(String(reason)) })
+    return () => { active = false }
+  }, [run?.id, run?.directory])
+  async function previewAction(action: 'prepare' | 'sync' | 'rollback') {
+    if (!run) return
+    const value = await call<LivePreview>('self_iteration', { action: `preview-${action}`, project: run.project, runId: run.id })
+    if (mounted.current) setPreview(value)
+    report(action === 'prepare' ? '独立实时预览已准备；按启动命令打开后，可持续同步前端改动' : action === 'rollback' ? '已恢复前一个检查点；本次恢复也保留了版本' : `前端验证通过，已同步 ${value.changed || 0} 个文件到独立预览`)
+  }
   const recovered = run && data.restartRecovery?.records.filter(item => item.sessionId === run.sessionId && item.requestId).at(-1)
   const message = run && data.workLedger?.messages.find(item => item.id === messageKey(run.sessionId, recovered?.requestId || run.requestId))
   const running = run && sessions.some(item => item.sessionId === run.sessionId && item.running)
@@ -68,7 +82,13 @@ export function SelfIterationPage({ data, engine, sessions, report, onSession }:
           {!run ? <div className="self-iteration-empty"><CodeXml size={38}/><h2>让改进有依据，也有验证</h2><p>每轮保存目标、候选副本和专用会话。修改原工程与更新程序通过后续核验流程进行。</p></div> : <>
             <header className="self-run-heading"><div><strong title={run.goal}>{run.goal}</strong><span role="status">{status}</span></div><div><button disabled={!connected || busy} onClick={() => { void act(() => start(run.id)) }}>核对投递</button>{run.sessionVerified && <button onClick={() => onSession(run.sessionId)}>完整对话</button>}{run.directory && <button disabled={!native} onClick={() => { void call('open_path', { path: run.directory }).catch(reason => report(String(reason))) }}><FolderOpen size={14}/>候选文件</button>}</div></header>
             {run.directory && <p className="self-candidate-path" title={run.directory}>{run.directory}</p>}
-            {run.sessionVerified ? <div className="self-iteration-chat"><EngineChat engine={engine} sessionId={run.sessionId} visible={!settings} /></div> : <div className="self-iteration-empty"><p>准备隔离副本与专用会话后，在这里查看实际执行。</p><p>若准备中断，保留现场；可核对同一标识，不自动生成另一份任务。</p></div>}
+            {run.directory && <details className="self-live-preview"><summary>实时验证与恢复 {preview?.checkpoints?.length ? `· ${preview.checkpoints.length} 个检查点` : ''}</summary>
+              <p>前端改动通过类型与构建检查后，才同步到独立预览。候选、原工程与正式程序分别保留。</p>
+              <div><button disabled={!native || busy} onClick={() => { void act(() => previewAction('prepare')) }}>准备实时预览</button><button disabled={!native || busy || !preview?.prepared || run.mode !== 'change' || running} onClick={() => { void act(() => previewAction('sync')) }}><RefreshCw size={14}/>验证并同步</button><button disabled={!native || busy || !preview?.checkpoints?.length} onClick={() => { void act(() => previewAction('rollback')) }}><Undo2 size={14}/>恢复上一检查点</button></div>
+              {preview?.source && <><p>首次在 PowerShell 中执行以下命令；之后前端同步会自动刷新开发窗口。运行库按发行清单独立复制一次，后续复用。</p><code>{`& '${run.project.source.replaceAll("'", "''")}\\scripts\\dev-windows.ps1' -BuildRoot '${run.project.build.replaceAll("'", "''")}' -PreviewRun '${run.id}' -PrepareRuntime`}</code><p>只验证界面时，可将 -PrepareRuntime 换成 -BrowserOnly，免复制运行库。</p></>}
+              <small>首次使用及 Rust、权限、引擎或依赖调整需构建原生壳。纯浏览器预览不具备桌面能力；当前正式 EXE 不会被热替换。{busy ? ' 正在处理，请等待校验回执…' : ''}</small>
+            </details>}
+            {run.sessionVerified ? <div className="self-iteration-chat"><EngineChat scope="self-iteration" engine={engine} sessionId={run.sessionId} visible={!settings} /></div> : <div className="self-iteration-empty"><p>准备隔离副本与专用会话后，在这里查看实际执行。</p><p>若准备中断，保留现场；可核对同一标识，不自动生成另一份任务。</p></div>}
             <footer>会话结束不等于验证通过；本入口不自动合并代码或发布程序。</footer>
           </>}
         </main>
