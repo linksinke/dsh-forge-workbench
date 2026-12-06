@@ -16,6 +16,7 @@ import {
   Settings,
   WandSparkles,
   Telescope,
+  CodeXml,
 } from 'lucide-react'
 import { fixedNavigationOrder, isFixedNavigationPage, normalizeNavigationOrder, pageLabels, type AppData, type Bootstrap, type Page } from '@/model'
 import { moveNavigationItem, navigationDropAt, type NavigationDropSide } from './navigation'
@@ -37,6 +38,7 @@ const icons: Partial<Record<Page, ReactNode>> = {
   operations: <BriefcaseBusiness size={18} />,
   learning: <BilibiliIcon />,
   exploration: <Telescope size={19} />,
+  'self-iteration': <CodeXml size={19} />,
   documents: <FileText size={18} />,
   blender: <Box size={18} />,
   drawing: <Palette size={18} />,

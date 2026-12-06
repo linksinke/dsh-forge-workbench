@@ -123,424 +123,442 @@
       "description": "Permission identifier",
       "oneOf": [
         {
-          "description": "Enables the account_balance command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 account_balance 命令。",
           "type": "string",
           "const": "allow-account-balance",
-          "markdownDescription": "Enables the account_balance command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 account_balance 命令。"
         },
         {
-          "description": "Enables the ai_browser_open command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 ai_browser_open 命令。",
           "type": "string",
           "const": "allow-ai-browser-open",
-          "markdownDescription": "Enables the ai_browser_open command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 ai_browser_open 命令。"
         },
         {
-          "description": "Enables the ai_browser_sync command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 ai_browser_sync 命令。",
           "type": "string",
           "const": "allow-ai-browser-sync",
-          "markdownDescription": "Enables the ai_browser_sync command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 ai_browser_sync 命令。"
         },
         {
-          "description": "Enables the bootstrap command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 bootstrap 命令。",
           "type": "string",
           "const": "allow-bootstrap",
-          "markdownDescription": "Enables the bootstrap command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 bootstrap 命令。"
         },
         {
-          "description": "Enables the browser_fetch command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 browser_fetch 命令。",
           "type": "string",
           "const": "allow-browser-fetch",
-          "markdownDescription": "Enables the browser_fetch command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 browser_fetch 命令。"
         },
         {
-          "description": "Enables the creative_command command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 creative_command 命令。",
           "type": "string",
           "const": "allow-creative-command",
-          "markdownDescription": "Enables the creative_command command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 creative_command 命令。"
         },
         {
-          "description": "Enables the creative_workspace command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 creative_workspace 命令。",
           "type": "string",
           "const": "allow-creative-workspace",
-          "markdownDescription": "Enables the creative_workspace command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 creative_workspace 命令。"
         },
         {
-          "description": "Enables the diagnostics command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 diagnostics 命令。",
           "type": "string",
           "const": "allow-diagnostics",
-          "markdownDescription": "Enables the diagnostics command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 diagnostics 命令。"
         },
         {
-          "description": "Enables the document_directory_entries command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 document_directory_entries 命令。",
           "type": "string",
           "const": "allow-document-directory-entries",
-          "markdownDescription": "Enables the document_directory_entries command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 document_directory_entries 命令。"
         },
         {
-          "description": "Enables the engine_open_ui command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_open_ui 命令。",
           "type": "string",
           "const": "allow-engine-open-ui",
-          "markdownDescription": "Enables the engine_open_ui command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_open_ui 命令。"
         },
         {
-          "description": "Enables the engine_rpc command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_rpc 命令。",
           "type": "string",
           "const": "allow-engine-rpc",
-          "markdownDescription": "Enables the engine_rpc command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_rpc 命令。"
         },
         {
-          "description": "Enables the engine_start command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_start 命令。",
           "type": "string",
           "const": "allow-engine-start",
-          "markdownDescription": "Enables the engine_start command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_start 命令。"
         },
         {
-          "description": "Enables the engine_status command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_status 命令。",
           "type": "string",
           "const": "allow-engine-status",
-          "markdownDescription": "Enables the engine_status command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_status 命令。"
         },
         {
-          "description": "Enables the engine_stop command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_stop 命令。",
           "type": "string",
           "const": "allow-engine-stop",
-          "markdownDescription": "Enables the engine_stop command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_stop 命令。"
         },
         {
-          "description": "Enables the engine_subscribe command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_subscribe 命令。",
           "type": "string",
           "const": "allow-engine-subscribe",
-          "markdownDescription": "Enables the engine_subscribe command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_subscribe 命令。"
         },
         {
-          "description": "Enables the engine_ui_insert_text command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_ui_insert_text 命令。",
           "type": "string",
           "const": "allow-engine-ui-insert-text",
-          "markdownDescription": "Enables the engine_ui_insert_text command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_ui_insert_text 命令。"
         },
         {
-          "description": "Enables the engine_ui_speech command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_ui_speech 命令。",
           "type": "string",
           "const": "allow-engine-ui-speech",
-          "markdownDescription": "Enables the engine_ui_speech command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_ui_speech 命令。"
         },
         {
-          "description": "Enables the engine_ui_sync command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_ui_sync 命令。",
           "type": "string",
           "const": "allow-engine-ui-sync",
-          "markdownDescription": "Enables the engine_ui_sync command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_ui_sync 命令。"
         },
         {
-          "description": "Enables the engine_unsubscribe command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 engine_unsubscribe 命令。",
           "type": "string",
           "const": "allow-engine-unsubscribe",
-          "markdownDescription": "Enables the engine_unsubscribe command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
         },
         {
-          "description": "Enables the factory_preset_context command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 factory_preset_context 命令。",
           "type": "string",
           "const": "allow-factory-preset-context",
-          "markdownDescription": "Enables the factory_preset_context command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 factory_preset_context 命令。"
         },
         {
-          "description": "Enables the knowledge_archive command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 knowledge_archive 命令。",
           "type": "string",
           "const": "allow-knowledge-archive",
-          "markdownDescription": "Enables the knowledge_archive command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 knowledge_archive 命令。"
         },
         {
-          "description": "Enables the learning_browser_sync command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 learning_browser_sync 命令。",
           "type": "string",
           "const": "allow-learning-browser-sync",
-          "markdownDescription": "Enables the learning_browser_sync command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 learning_browser_sync 命令。"
         },
         {
-          "description": "Enables the open_account_usage command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 open_account_usage 命令。",
           "type": "string",
           "const": "allow-open-account-usage",
-          "markdownDescription": "Enables the open_account_usage command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 open_account_usage 命令。"
         },
         {
-          "description": "Enables the open_path command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 open_path 命令。",
           "type": "string",
           "const": "allow-open-path",
-          "markdownDescription": "Enables the open_path command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 open_path 命令。"
         },
         {
-          "description": "Enables the read_document command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 read_document 命令。",
           "type": "string",
           "const": "allow-read-document",
-          "markdownDescription": "Enables the read_document command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 read_document 命令。"
         },
         {
-          "description": "Enables the runtime_metrics command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 runtime_metrics 命令。",
           "type": "string",
           "const": "allow-runtime-metrics",
-          "markdownDescription": "Enables the runtime_metrics command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 runtime_metrics 命令。"
         },
         {
-          "description": "Enables the save_state command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 save_state 命令。",
           "type": "string",
           "const": "allow-save-state",
-          "markdownDescription": "Enables the save_state command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 save_state 命令。"
         },
         {
-          "description": "Enables the select_document_directory command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 select_document_directory 命令。",
           "type": "string",
           "const": "allow-select-document-directory",
-          "markdownDescription": "Enables the select_document_directory command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 select_document_directory 命令。"
         },
         {
-          "description": "Enables the speech_cancel command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 self_iteration 命令。",
+          "type": "string",
+          "const": "allow-self-iteration",
+          "markdownDescription": "允许在未预配置作用域的情况下调用 self_iteration 命令。"
+        },
+        {
+          "description": "允许在未预配置作用域的情况下调用 speech_cancel 命令。",
           "type": "string",
           "const": "allow-speech-cancel",
-          "markdownDescription": "Enables the speech_cancel command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 speech_cancel 命令。"
         },
         {
-          "description": "Enables the speech_recognize command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 speech_recognize 命令。",
           "type": "string",
           "const": "allow-speech-recognize",
-          "markdownDescription": "Enables the speech_recognize command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 speech_recognize 命令。"
         },
         {
-          "description": "Enables the verify_artifacts command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 verify_artifacts 命令。",
           "type": "string",
           "const": "allow-verify-artifacts",
-          "markdownDescription": "Enables the verify_artifacts command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 verify_artifacts 命令。"
         },
         {
-          "description": "Enables the wechat_watch_poll command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 wechat_watch_poll 命令。",
           "type": "string",
           "const": "allow-wechat-watch-poll",
-          "markdownDescription": "Enables the wechat_watch_poll command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 wechat_watch_poll 命令。"
         },
         {
-          "description": "Enables the workspace_files command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 workspace_files 命令。",
           "type": "string",
           "const": "allow-workspace-files",
-          "markdownDescription": "Enables the workspace_files command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 workspace_files 命令。"
         },
         {
-          "description": "Enables the write_document command without any pre-configured scope.",
+          "description": "允许在未预配置作用域的情况下调用 write_document 命令。",
           "type": "string",
           "const": "allow-write-document",
-          "markdownDescription": "Enables the write_document command without any pre-configured scope."
+          "markdownDescription": "允许在未预配置作用域的情况下调用 write_document 命令。"
         },
         {
-          "description": "Denies the account_balance command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 account_balance 命令。",
           "type": "string",
           "const": "deny-account-balance",
-          "markdownDescription": "Denies the account_balance command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 account_balance 命令。"
         },
         {
-          "description": "Denies the ai_browser_open command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 ai_browser_open 命令。",
           "type": "string",
           "const": "deny-ai-browser-open",
-          "markdownDescription": "Denies the ai_browser_open command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 ai_browser_open 命令。"
         },
         {
-          "description": "Denies the ai_browser_sync command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 ai_browser_sync 命令。",
           "type": "string",
           "const": "deny-ai-browser-sync",
-          "markdownDescription": "Denies the ai_browser_sync command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 ai_browser_sync 命令。"
         },
         {
-          "description": "Denies the bootstrap command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 bootstrap 命令。",
           "type": "string",
           "const": "deny-bootstrap",
-          "markdownDescription": "Denies the bootstrap command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 bootstrap 命令。"
         },
         {
-          "description": "Denies the browser_fetch command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 browser_fetch 命令。",
           "type": "string",
           "const": "deny-browser-fetch",
-          "markdownDescription": "Denies the browser_fetch command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 browser_fetch 命令。"
         },
         {
-          "description": "Denies the creative_command command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 creative_command 命令。",
           "type": "string",
           "const": "deny-creative-command",
-          "markdownDescription": "Denies the creative_command command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 creative_command 命令。"
         },
         {
-          "description": "Denies the creative_workspace command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 creative_workspace 命令。",
           "type": "string",
           "const": "deny-creative-workspace",
-          "markdownDescription": "Denies the creative_workspace command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 creative_workspace 命令。"
         },
         {
-          "description": "Denies the diagnostics command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 diagnostics 命令。",
           "type": "string",
           "const": "deny-diagnostics",
-          "markdownDescription": "Denies the diagnostics command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 diagnostics 命令。"
         },
         {
-          "description": "Denies the document_directory_entries command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 document_directory_entries 命令。",
           "type": "string",
           "const": "deny-document-directory-entries",
-          "markdownDescription": "Denies the document_directory_entries command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 document_directory_entries 命令。"
         },
         {
-          "description": "Denies the engine_open_ui command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_open_ui 命令。",
           "type": "string",
           "const": "deny-engine-open-ui",
-          "markdownDescription": "Denies the engine_open_ui command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_open_ui 命令。"
         },
         {
-          "description": "Denies the engine_rpc command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_rpc 命令。",
           "type": "string",
           "const": "deny-engine-rpc",
-          "markdownDescription": "Denies the engine_rpc command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_rpc 命令。"
         },
         {
-          "description": "Denies the engine_start command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_start 命令。",
           "type": "string",
           "const": "deny-engine-start",
-          "markdownDescription": "Denies the engine_start command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_start 命令。"
         },
         {
-          "description": "Denies the engine_status command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_status 命令。",
           "type": "string",
           "const": "deny-engine-status",
-          "markdownDescription": "Denies the engine_status command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_status 命令。"
         },
         {
-          "description": "Denies the engine_stop command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_stop 命令。",
           "type": "string",
           "const": "deny-engine-stop",
-          "markdownDescription": "Denies the engine_stop command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_stop 命令。"
         },
         {
-          "description": "Denies the engine_subscribe command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_subscribe 命令。",
           "type": "string",
           "const": "deny-engine-subscribe",
-          "markdownDescription": "Denies the engine_subscribe command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_subscribe 命令。"
         },
         {
-          "description": "Denies the engine_ui_insert_text command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_ui_insert_text 命令。",
           "type": "string",
           "const": "deny-engine-ui-insert-text",
-          "markdownDescription": "Denies the engine_ui_insert_text command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_ui_insert_text 命令。"
         },
         {
-          "description": "Denies the engine_ui_speech command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_ui_speech 命令。",
           "type": "string",
           "const": "deny-engine-ui-speech",
-          "markdownDescription": "Denies the engine_ui_speech command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_ui_speech 命令。"
         },
         {
-          "description": "Denies the engine_ui_sync command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_ui_sync 命令。",
           "type": "string",
           "const": "deny-engine-ui-sync",
-          "markdownDescription": "Denies the engine_ui_sync command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_ui_sync 命令。"
         },
         {
-          "description": "Denies the engine_unsubscribe command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 engine_unsubscribe 命令。",
           "type": "string",
           "const": "deny-engine-unsubscribe",
-          "markdownDescription": "Denies the engine_unsubscribe command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 engine_unsubscribe 命令。"
         },
         {
-          "description": "Denies the factory_preset_context command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 factory_preset_context 命令。",
           "type": "string",
           "const": "deny-factory-preset-context",
-          "markdownDescription": "Denies the factory_preset_context command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 factory_preset_context 命令。"
         },
         {
-          "description": "Denies the knowledge_archive command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 knowledge_archive 命令。",
           "type": "string",
           "const": "deny-knowledge-archive",
-          "markdownDescription": "Denies the knowledge_archive command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 knowledge_archive 命令。"
         },
         {
-          "description": "Denies the learning_browser_sync command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 learning_browser_sync 命令。",
           "type": "string",
           "const": "deny-learning-browser-sync",
-          "markdownDescription": "Denies the learning_browser_sync command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 learning_browser_sync 命令。"
         },
         {
-          "description": "Denies the open_account_usage command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 open_account_usage 命令。",
           "type": "string",
           "const": "deny-open-account-usage",
-          "markdownDescription": "Denies the open_account_usage command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 open_account_usage 命令。"
         },
         {
-          "description": "Denies the open_path command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 open_path 命令。",
           "type": "string",
           "const": "deny-open-path",
-          "markdownDescription": "Denies the open_path command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 open_path 命令。"
         },
         {
-          "description": "Denies the read_document command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 read_document 命令。",
           "type": "string",
           "const": "deny-read-document",
-          "markdownDescription": "Denies the read_document command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 read_document 命令。"
         },
         {
-          "description": "Denies the runtime_metrics command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 runtime_metrics 命令。",
           "type": "string",
           "const": "deny-runtime-metrics",
-          "markdownDescription": "Denies the runtime_metrics command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 runtime_metrics 命令。"
         },
         {
-          "description": "Denies the save_state command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 save_state 命令。",
           "type": "string",
           "const": "deny-save-state",
-          "markdownDescription": "Denies the save_state command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 save_state 命令。"
         },
         {
-          "description": "Denies the select_document_directory command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 select_document_directory 命令。",
           "type": "string",
           "const": "deny-select-document-directory",
-          "markdownDescription": "Denies the select_document_directory command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 select_document_directory 命令。"
         },
         {
-          "description": "Denies the speech_cancel command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 self_iteration 命令。",
+          "type": "string",
+          "const": "deny-self-iteration",
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 self_iteration 命令。"
+        },
+        {
+          "description": "禁止在未预配置作用域的情况下调用 speech_cancel 命令。",
           "type": "string",
           "const": "deny-speech-cancel",
-          "markdownDescription": "Denies the speech_cancel command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 speech_cancel 命令。"
         },
         {
-          "description": "Denies the speech_recognize command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 speech_recognize 命令。",
           "type": "string",
           "const": "deny-speech-recognize",
-          "markdownDescription": "Denies the speech_recognize command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 speech_recognize 命令。"
         },
         {
-          "description": "Denies the verify_artifacts command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 verify_artifacts 命令。",
           "type": "string",
           "const": "deny-verify-artifacts",
-          "markdownDescription": "Denies the verify_artifacts command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 verify_artifacts 命令。"
         },
         {
-          "description": "Denies the wechat_watch_poll command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 wechat_watch_poll 命令。",
           "type": "string",
           "const": "deny-wechat-watch-poll",
-          "markdownDescription": "Denies the wechat_watch_poll command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 wechat_watch_poll 命令。"
         },
         {
-          "description": "Denies the workspace_files command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 workspace_files 命令。",
           "type": "string",
           "const": "deny-workspace-files",
-          "markdownDescription": "Denies the workspace_files command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 workspace_files 命令。"
         },
         {
-          "description": "Denies the write_document command without any pre-configured scope.",
+          "description": "禁止在未预配置作用域的情况下调用 write_document 命令。",
           "type": "string",
           "const": "deny-write-document",
-          "markdownDescription": "Denies the write_document command without any pre-configured scope."
+          "markdownDescription": "禁止在未预配置作用域的情况下调用 write_document 命令。"
         },
         {
-          "description": "Prepare immutable first-party presets for the trusted workbench only",
+          "description": "仅允许受信任的工作台准备不可变的官方出厂预设",
           "type": "string",
           "const": "factory-presets",
-          "markdownDescription": "Prepare immutable first-party presets for the trusted workbench only"
+          "markdownDescription": "仅允许受信任的工作台准备不可变的官方出厂预设"
         },
         {
           "description": "主工作台持久知识档案导入、读取和分类",
           "type": "string",
           "const": "knowledge-archive",
           "markdownDescription": "主工作台持久知识档案导入、读取和分类"
+        },
+        {
+          "description": "仅主工作台显式准备自我研发工程与隔离候选，不提供自动发布能力",
+          "type": "string",
+          "const": "self-iteration",
+          "markdownDescription": "仅主工作台显式准备自我研发工程与隔离候选，不提供自动发布能力"
         },
         {
           "description": "便携工作台的受信主窗口业务接口",

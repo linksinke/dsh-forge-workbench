@@ -5,9 +5,10 @@ import { createExplorationDraft, explorationConversationContract, explorationDir
 import { routeMission } from '../src/features/mission/mission-routing.ts'
 import { workingNavigationPages } from '../src/app/layout/navigation.ts'
 import { missionPrompt } from '../src/features/mission/missions.ts'
+import { TEST_PATHS, windowsPath } from './fixtures/paths.ts'
 
 function fixture() {
-  const data = initialData('D:\\Forge'), scene = data.scenes[1]
+  const data = initialData(TEST_PATHS.root), scene = data.scenes[1]
   const item: Exploration = { id: 'research-1', title: 'Agent记忆', question: '哪些方法值得我学习？', sources: 'https://example.com/paper', horizon: '30', depth: 'deep', roles: ['scout','analyst','critic','coach'], sceneId: scene.id, directory: explorationDirectory(scene, 'research-1'), createdAt: '2026-12-03T00:00:00Z', updatedAt: '2026-12-03T00:00:00Z' }
   data.explorations = [item]
   return { data, item }
@@ -31,14 +32,14 @@ test('一句开场自动提炼标题、默认分工与目录，已有草稿和�
   for (const phrase of ['行业','检索来源→拆解结构→分析判断→应用验证','关键歧义','不伪造协作']) assert.ok(explorationConversationContract.includes(phrase))
 })
 test('旧快照补齐探索记录与导航，便携根目录迁移保留外部目录', () => {
-  const { data } = fixture(), original = initialData('D:\\Forge')
+  const { data } = fixture(), original = initialData(TEST_PATHS.root)
   delete original.explorations
-  assert.deepEqual(hydrate(original, 'D:\\Forge').explorations, [])
+  assert.deepEqual(hydrate(original, TEST_PATHS.root).explorations, [])
   assert.ok(normalizeNavigationOrder(['home','chat','tasks']).includes('exploration'))
-  const moved = hydrate(data, 'E:\\Portable')
-  assert.match(moved.explorations![0].directory, /^E:\\Portable\\场景工作区/)
-  data.explorations![0].directory = 'Z:\\研究目录'
-  assert.equal(hydrate(data, 'E:\\Portable').explorations![0].directory, 'Z:\\研究目录')
+  const moved = hydrate(data, TEST_PATHS.movedRoot)
+  assert.ok(moved.explorations![0].directory.startsWith(windowsPath(TEST_PATHS.movedRoot, '场景工作区')))
+  data.explorations![0].directory = TEST_PATHS.researchRoot
+  assert.equal(hydrate(data, TEST_PATHS.movedRoot).explorations![0].directory, TEST_PATHS.researchRoot)
 })
 test('研究目标、会话与请求一并预留，重试不创建第二次运行', () => {
   const { data } = fixture()

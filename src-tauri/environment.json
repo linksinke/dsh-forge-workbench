@@ -1,0 +1,7 @@
+{
+  "rootOverrideVariable": "DSH_FORGE_ROOT",
+  "temporaryVariables": ["TEMP", "TMP", "TMPDIR", "SQLITE_TMPDIR"],
+  "temporaryPathKey": "tmp",
+  "webviewRuntimeVariable": "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER",
+  "webviewPathKey": "webview2"
+}

@@ -17,7 +17,7 @@ if (-not $BuildRoot) { $BuildRoot = Join-Path (Split-Path -Parent $projectDirect
 $BuildRoot = [IO.Path]::GetFullPath($BuildRoot)
 if (-not $Executable) { $Executable = Join-Path $BuildRoot 'build-cache\cargo-target\release\dsh-forge-workbench.exe' }
 if (-not $RuntimeSource) { $RuntimeSource = Join-Path $BuildRoot 'release' }
-if (-not $Destination) { $Destination = Join-Path $BuildRoot ('packages\layout-v2-' + [DateTime]::Now.ToString('yyyyMMdd-HHmmss') + '-' + [Guid]::NewGuid().ToString('N').Substring(0,8)) }
+if (-not $Destination) { $Destination = Join-Path $BuildRoot 'release' }
 $Executable = [IO.Path]::GetFullPath($Executable)
 $Destination = [IO.Path]::GetFullPath($Destination)
 $RuntimeSource = [IO.Path]::GetFullPath($RuntimeSource)
@@ -32,6 +32,9 @@ if ($ArchivePath) {
     if ($ArchivePath.StartsWith($destinationPrefix, [StringComparison]::OrdinalIgnoreCase)) { throw '压缩包必须位于候选目录之外。' }
 }
 $builder = Join-Path $PSScriptRoot 'package-layout-v2.mjs'
+$fixedRelease = [IO.Path]::GetFullPath((Join-Path $BuildRoot 'release'))
+$publishingRelease = $Destination.TrimEnd('\','/').Equals($fixedRelease.TrimEnd('\','/'), [StringComparison]::OrdinalIgnoreCase)
+if ($publishingRelease) { $builder = Join-Path $PSScriptRoot 'publish-release.mjs' }
 $builderArguments = @($builder, '--runtime-source', $RuntimeSource, '--executable', $Executable, '--destination', $Destination, '--tools-root', (Join-Path $BuildRoot 'build-tools'))
 if ($SdkSource) { $builderArguments += @('--sdk-source', [IO.Path]::GetFullPath($SdkSource)) }
 if ($PnpmSource) { $builderArguments += @('--pnpm-source', [IO.Path]::GetFullPath($PnpmSource)) }
@@ -45,14 +48,15 @@ try {
 } finally {
     [Console]::OutputEncoding = $previousConsoleEncoding
 }
-if ($builderExitCode -ne 0) { throw '新版目录打包检查失败；当前运行目录未更新。' }
+if ($builderExitCode -ne 0) { throw '打包或release更新未完成，请查看上方原因及回退记录。' }
 $packageResult = $result | ConvertFrom-Json
 if ($CheckOnly) { $packageResult; return }
-Write-Host "独立候选目录已生成 $Destination"
+if ($publishingRelease) { Write-Host "Windows程序已更新 $Destination（data和work保留）" }
+else { Write-Host "独立候选目录已生成 $Destination" }
 if (-not $ArchivePath) { $packageResult; return }
-$manifestPath = Join-Path $Destination 'runtime\app\release-manifest.json'
+$manifestPath = Join-Path $Destination 'app\meta\release-manifest.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
-$archiveFiles = @($manifest.files | ForEach-Object { $_.path }) + @('runtime/app/release-manifest.json')
+$archiveFiles = @($manifest.files | ForEach-Object { $_.path }) + @('app/meta/release-manifest.json')
 $manifestHashes = @{}
 foreach ($item in $manifest.files) { $manifestHashes[$item.path] = $item.sha256 }
 function Get-PackageSha256([string]$Path) {
@@ -71,17 +75,26 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $ArchivePath) | Out-Null
 $pendingArchive = $ArchivePath + '.partial-' + [Guid]::NewGuid().ToString('N')
 $archive = $null
+$zipClock = [Diagnostics.Stopwatch]::StartNew()
+$zipLastNotice = 0
+$zipCompleted = 0
+Write-Host ("[ZIP] 开始归档 {0} 个程序文件，不包含用户数据。" -f $archiveFiles.Count)
 try {
     $archive = [IO.Compression.ZipFile]::Open($pendingArchive, [IO.Compression.ZipArchiveMode]::Create)
     foreach ($entry in $archiveFiles) {
-        if ($entry -match '(^|/)\.\.(/|$)' -or $entry -notmatch '^(DSH-Forge\.exe|layout\.json|使用说明\.md|runtime/[^:]+)$') { throw '发行清单包含非法路径。' }
+        if ($entry -match '(^|/)\.\.(/|$)' -or $entry -notmatch '^(DSH-Forge\.exe|layout\.json|使用说明\.md|app/[^:]+)$') { throw '发行清单包含非法路径。' }
         $file = [IO.Path]::GetFullPath((Join-Path $Destination $entry))
         $prefix = $Destination.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
         if (-not $file.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { throw '发行文件越界。' }
         if ($manifestHashes.ContainsKey($entry) -and (Get-PackageSha256 $file) -ne $manifestHashes[$entry]) { throw '发行文件在归档前发生变化。' }
         [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file, ('DSH-Forge/' + $entry), [IO.Compression.CompressionLevel]::Fastest) | Out-Null
+        $zipCompleted++
+        if (($zipCompleted % 1000 -eq 0) -or ($zipClock.Elapsed.TotalSeconds - $zipLastNotice -ge 10)) {
+            Write-Host ("[ZIP {0:n0}秒] 已归档 {1}/{2} 个文件" -f $zipClock.Elapsed.TotalSeconds, $zipCompleted, $archiveFiles.Count)
+            $zipLastNotice = $zipClock.Elapsed.TotalSeconds
+        }
     }
-    foreach ($directory in @('extensions/installed/', 'extensions/sources/', 'data/', 'workspaces/default/', 'workspaces/scenes/', 'workspaces/projects/')) { $archive.CreateEntry('DSH-Forge/' + $directory) | Out-Null }
+    foreach ($directory in @('data/', 'data/extensions/installed/', 'data/extensions/sources/', 'work/default/', 'work/scenes/', 'work/projects/')) { $archive.CreateEntry('DSH-Forge/' + $directory) | Out-Null }
     $archive.Dispose()
     $archive = $null
     Move-Item -LiteralPath $pendingArchive -Destination $ArchivePath
@@ -91,4 +104,4 @@ try {
     if (Test-Path -LiteralPath $pendingArchive -PathType Leaf) { Remove-Item -LiteralPath $pendingArchive }
 }
 [ordered]@{ layoutVersion = 2; archive = [IO.Path]::GetFileName($ArchivePath); sha256 = (Get-PackageSha256 $ArchivePath); files = $archiveFiles.Count; instanceDataIncluded = $false } | ConvertTo-Json | Set-Content -LiteralPath ($ArchivePath + '.manifest.json') -Encoding utf8
-Write-Host "候选压缩包已生成 $ArchivePath"
+Write-Host "ZIP已生成 $ArchivePath"

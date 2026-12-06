@@ -16,6 +16,9 @@ import { validateFactoryLedger } from '../features/engine-presets/factory-preset
 import { validateWorkLedger } from '../features/mission/work-ledger.ts'
 import { validateCommandJournal } from '../features/commands/commands.ts'
 import { emptyMessageCenter, validateMessageCenter } from '../features/operations/message-center.ts'
+import { workspaceRoots } from '../config/path-environment.ts'
+import { validateSelfIteration } from '../features/self-iteration/self-iteration.ts'
+import { validateRestartRecovery } from '../features/mission/restart-recovery.ts'
 
 export type Page =
   | 'home'
@@ -24,6 +27,7 @@ export type Page =
   | 'operations'
   | 'learning'
   | 'exploration'
+  | 'self-iteration'
   | 'documents'
   | 'blender'
   | 'drawing'
@@ -37,7 +41,7 @@ export const isFixedNavigationPage = (page: Page) => fixedNavigationOrder.includ
 
 export const defaultNavigationOrder: Page[] = [
   ...fixedNavigationOrder, 'neural', 'review', 'operations',
-  'documents', 'blender', 'drawing', 'learning', 'knowledge', 'tasks', 'exploration',
+  'documents', 'blender', 'drawing', 'learning', 'knowledge', 'tasks', 'exploration', 'self-iteration',
 ]
 
 /** 固定入口始终在前；保留其余入口的自定义顺序，补齐旧快照缺项。 */
@@ -295,6 +299,8 @@ export const emptyOperations = (): OperationsData => ({
 
 /** 本地持久化的工作台快照（SQLite 状态的前端投影）。 */
 export interface AppData {
+  restartRecovery?: import('../features/mission/restart-recovery.ts').RestartRecovery
+  selfIteration?: import('../features/self-iteration/self-iteration.ts').SelfIteration
   factoryPresets?: import('../features/engine-presets/factory-presets.ts').FactoryLedger
   programWorkspace?: import('../features/mission/program-workspace.ts').ProgramWorkspace
   workReports?: import('../features/reports/work-reports.ts').WorkReports
@@ -396,8 +402,9 @@ export const sceneTemplates = [
   { id: 'development', title: '研发实验', description: '构建、验证、复盘与迭代', color: '#b07cff' },
 ]
 
-/** 空工作区默认数据；场景目录挂在便携根下的「场景工作区」。 */
+/** 空工作区默认数据；工作区片段由前端环境逻辑键映射到统一布局合同。 */
 export function initialData(root: string, layoutVersion: 1 | 2 = 1): AppData {
+  const roots = workspaceRoots(root, layoutVersion)
   return {
     schema: 1,
     portableRoot: root,
@@ -409,7 +416,7 @@ export function initialData(root: string, layoutVersion: 1 | 2 = 1): AppData {
     sceneId: 'daily',
     scenes: sceneTemplates.map((scene) => ({
       ...scene,
-      directory: `${root}\\${layoutVersion === 2 ? 'workspaces\\scenes' : '场景工作区'}\\${scene.id}`,
+      directory: `${roots.scenes}\\${scene.id}`,
     })),
     documents: [],
     learning: [],
@@ -486,6 +493,8 @@ export function hydrate(value: unknown, root: string, layoutVersion?: 1 | 2): Ap
   data.workLedger = validateWorkLedger(data.workLedger)
   data.commandJournal = validateCommandJournal(data.commandJournal)
   data.explorations = validateExplorations(data.explorations)
+  data.selfIteration = validateSelfIteration(data.selfIteration)
+  data.restartRecovery = validateRestartRecovery(data.restartRecovery)
   const rawOperations = data.operations as OperationsData
   const operations: OperationsData = {
     ...rawOperations,
@@ -615,16 +624,33 @@ export function hydrate(value: unknown, root: string, layoutVersion?: 1 | 2): Ap
   topologicalOrder(graph)
 
   const oldRoot = data.portableRoot as string
+  const sourceLayout = data.layoutVersion ?? 1
+  const targetLayout = layoutVersion ?? sourceLayout
   const sceneId = data.sceneId as string
-  const rebase = (path: string) =>
-    oldRoot && path.toLowerCase().startsWith(`${oldRoot}\\`.toLowerCase())
+  const replacePrefix = (path: string, from: string, to: string) => {
+    const lower = path.toLowerCase()
+    const prefix = from.toLowerCase()
+    return lower === prefix || lower.startsWith(`${prefix}\\`)
+      ? to + path.slice(from.length)
+      : undefined
+  }
+  const sourceRoots = workspaceRoots(oldRoot, sourceLayout)
+  const targetRoots = workspaceRoots(root, targetLayout)
+  const rebase = (path: string) => {
+    for (const key of ['workspace', 'scenes', 'projects'] as const) {
+      const mapped = replacePrefix(path, sourceRoots[key], targetRoots[key])
+      if (mapped !== undefined) return mapped
+    }
+    return oldRoot && path.toLowerCase().startsWith(`${oldRoot}\\`.toLowerCase())
       ? root + path.slice(oldRoot.length)
       : path
+  }
 
   const restored: AppData = {
-    ...initialData(root),
+    ...initialData(root, targetLayout),
     ...data,
     portableRoot: root,
+    layoutVersion: targetLayout,
     programWorkspace: data.programWorkspace ? { ...data.programWorkspace, directory: rebase(data.programWorkspace.directory), workspaceId: oldRoot === root ? data.programWorkspace.workspaceId : undefined, canonicalDirectory: oldRoot === root ? data.programWorkspace.canonicalDirectory : undefined } : undefined,
     workReports: data.workReports ? { ...data.workReports, records: data.workReports.records.map(record => ({ ...record, directory: rebase(record.directory) })) } : undefined,
     notifications: notifications.slice(0, 200),
@@ -722,6 +748,7 @@ export const pageLabels: Record<Page, string> = {
   operations: '经营台',
   learning: 'B站助理',
   exploration: '前沿探索',
+  'self-iteration': '自我研发',
   documents: '文档工坊',
   blender: 'Blender工作台',
   drawing: '绘图工作台',

@@ -655,7 +655,7 @@ mod tests {
     fn workspace_listing_obeys_saved_roots_depth_and_limit() {
         let root = std::env::temp_dir().join(format!("forge-list-test-{}", uuid::Uuid::new_v4()));
         let paths = PortablePaths::create(root.clone()).unwrap();
-        let store = Storage::open(&paths.data_dir.join("app/workbench.sqlite")).unwrap();
+        let store = Storage::open(&paths.database()).unwrap();
         std::fs::create_dir_all(paths.workspace_dir.join("a/b/c")).unwrap();
         std::fs::create_dir_all(paths.workspace_dir.join("node_modules")).unwrap();
         std::fs::write(paths.workspace_dir.join("report.md"), "report").unwrap();
@@ -715,7 +715,7 @@ mod tests {
     fn document_revisions_detect_external_edits() {
         let root = std::env::temp_dir().join(format!("forge-doc-test-{}", uuid::Uuid::new_v4()));
         let paths = PortablePaths::create(root.clone()).unwrap();
-        let store = Storage::open(&paths.data_dir.join("app/workbench.sqlite")).unwrap();
+        let store = Storage::open(&paths.database()).unwrap();
         let revision = store.write_document(&paths, "test.md", "一", None).unwrap();
         assert!(store.write_document(&paths, "test.md", "二", None).is_err());
         std::fs::write(paths.workspace_dir.join("test.md"), "external").unwrap();
@@ -738,7 +738,7 @@ mod tests {
     fn saved_scene_bindings_create_and_authorize_external_workspaces() {
         let root = std::env::temp_dir().join(format!("forge-scene-test-{}", uuid::Uuid::new_v4()));
         let paths = PortablePaths::create(root.join("portable")).unwrap();
-        let store = Storage::open(&paths.data_dir.join("app/workbench.sqlite")).unwrap();
+        let store = Storage::open(&paths.database()).unwrap();
         let external = root.join("my-scene");
         let document = external
             .join("notes/学习.md")

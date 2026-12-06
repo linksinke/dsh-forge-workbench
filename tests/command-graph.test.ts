@@ -3,6 +3,7 @@ import test from 'node:test'
 import { hydrate, initialData, type Graph } from '../src/model/index.ts'
 import { commandTasks, connectCommands, removeCommand } from '../src/features/mission/command-graph.ts'
 import { primaryNav, toolNav } from '../src/app/layout/navigation.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 const graph: Graph = {
   nodes: [
@@ -26,7 +27,7 @@ test('统一大脑入口仅出现一次，依赖保持方向并拒绝重复、�
 })
 
 test('大脑任务按依赖顺序生成，稳定关联节点并避免当前场景重复生成', () => {
-  const data = initialData('D:\\Forge')
+  const data = initialData(TEST_PATHS.root)
   data.graph = connectCommands({ ...graph, nodes: graph.nodes.map(node => ({ ...node })).reverse() }, 'input', 'output')
   let next = 0
   const tasks = commandTasks(data, 'today', () => `task-${next++}`)
@@ -40,7 +41,7 @@ test('大脑任务按依赖顺序生成，稳定关联节点并避免当前场�
 })
 
 test('旧命令图任务沿用来源标记识别，普通同名待办可独立存在', () => {
-  const data = initialData('D:\\Forge')
+  const data = initialData(TEST_PATHS.root)
   data.graph = graph
   data.tasks = [{ id: 'old', title: '读取资料', detail: '[命令图 输入]', sceneId: data.sceneId, status: 'doing', createdAt: '', updatedAt: '' }]
   assert.deepEqual(commandTasks(data, '', () => 'new').map(task => task.commandId), ['output'])

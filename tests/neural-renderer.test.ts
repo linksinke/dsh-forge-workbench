@@ -4,9 +4,10 @@ import { initialData } from '../src/model/index.ts'
 import { buildNeuralGraph, visibleNeuralGraph } from '../src/features/mission/neural-graph.ts'
 import { createNeuralPainter } from '../src/features/mission/neural-renderer.ts'
 import type { NeuralScene } from '../src/features/mission/neural-paint.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 function fixture() {
-  const data = initialData('D:\\测试内存')
+  const data = initialData(TEST_PATHS.root)
   data.tasks = Array.from({ length: 200 }, (_, i) => ({ id: `t${i}`, title: `任务${i}`, sceneId: data.scenes[i % 4].id, detail: '', status: 'doing', createdAt: '', updatedAt: '' }))
   return buildNeuralGraph(data, [])
 }

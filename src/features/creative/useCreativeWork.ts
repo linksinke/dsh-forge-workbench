@@ -91,11 +91,11 @@ export function useCreativeWork(directory: string, kind: CreativeKind) {
       return result
     })
   }, [directory, refresh, save, serial])
-  const create = useCallback(async (title: string, mode?: Drawing['mode']) => {
+  const create = useCallback(async (title: string, mode?: Drawing['mode'] | 'agent') => {
     setBusy(true); setError('')
     try {
       await save()
-      const input = { kind, title, ...(kind === 'drawing' ? { mode: mode || 'canvas' } : {}) }
+      const input = { kind, title, ...(kind === 'drawing' ? { mode: mode || 'canvas' } : mode === 'agent' ? { mode: 'agent' } : {}) }
       const payload = JSON.stringify(input)
       if (creation.current?.payload !== payload) creation.current = { payload, request: requestId() }
       const value = await catalog<Work>(directory, 'create', input, creation.current.request)

@@ -4,9 +4,10 @@ import { initialData } from '../src/model/index.ts'
 import { buildNeuralGraph } from '../src/features/mission/neural-graph.ts'
 import { spatialLayout, spatialCameraDistance } from '../src/features/mission/neural-spatial.ts'
 import { neuralAppearance } from '../src/features/mission/neural-appearance.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 test('引擎空闲启动也点亮中枢，场景未执行保持暗态；停止与断连不借用旧任务点亮', () => {
-  const data = initialData('D:\\Forge')
+  const data = initialData(TEST_PATHS.root)
   const started = buildNeuralGraph(data, [], { status: 'running', connected: true })
   assert.equal(neuralAppearance(started.nodes[0]).glowing, true)
   assert.ok(started.nodes.filter(node => node.kind === 'scene').every(node => !neuralAppearance(node).glowing))
@@ -19,7 +20,7 @@ test('引擎空闲启动也点亮中枢，场景未执行保持暗态；停止�
 })
 
 test('只有实际关联的执行场景点亮，选中/失败/待办/完成都不自动增加光晕', () => {
-  const data = initialData('D:\\Forge')
+  const data = initialData(TEST_PATHS.root)
   data.tasks = [{id:'t',title:'运行任务',detail:'',sceneId:'learning',status:'doing',createdAt:'',updatedAt:''}]
   const graph = buildNeuralGraph(data, [], {status:'running',connected:true})
   assert.equal(graph.nodes.find(node=>node.id==='scene:learning')?.activity, 'working')
@@ -34,7 +35,7 @@ test('只有实际关联的执行场景点亮，选中/失败/待办/完成都�
 })
 
 test('场景在真实三维坐标中不共面，中枢位于原点，布局不改变关系或因轮询跳动', () => {
-  const data=initialData('D:\\Forge'), graph=buildNeuralGraph(data,[])
+  const data=initialData(TEST_PATHS.root), graph=buildNeuralGraph(data,[])
   const before=JSON.stringify(graph), positions=spatialLayout(graph.nodes,graph.edges)
   assert.deepEqual(positions['workspace:root'],{x:0,y:0,z:0})
   const p=graph.nodes.filter(node=>node.kind==='scene').map(node=>positions[node.id])
@@ -46,7 +47,7 @@ test('场景在真实三维坐标中不共面，中枢位于原点，布局不�
 })
 
 test('160节点在深度方向展开，窄栏相机自动后移保证取景，不产生无效坐标', () => {
-  const data=initialData('D:\\Forge')
+  const data=initialData(TEST_PATHS.root)
   data.tasks=Array.from({length:155},(_,i)=>({id:`t${i}`,title:'任务',detail:'',sceneId:data.scenes[i%4].id,status:'todo' as const,createdAt:'',updatedAt:''}))
   const graph=buildNeuralGraph(data,[]), positions=spatialLayout(graph.nodes,graph.edges)
   assert.equal(Object.keys(positions).length,160)

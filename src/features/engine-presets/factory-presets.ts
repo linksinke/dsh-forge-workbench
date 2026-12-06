@@ -1,5 +1,5 @@
 import type { AppData } from '../../model/index.ts'
-import { makeReport, reportPeriod, type ReportKind } from '../reports/work-reports.ts'
+import { emptyWorkReports, makeReport, reportPeriod, validateWorkReports, type ReportKind } from '../reports/work-reports.ts'
 import { programDirectory } from '../mission/program-workspace.ts'
 
 export interface PresetReceipt { state: 'pending' | 'installed'; engineId?: string }
@@ -10,6 +10,16 @@ export const factoryRevision = 'forge-presets-1'
 export const reportKinds: ReportKind[] = ['daily', 'weekly', 'monthly']
 export const bundleName = '@dsh-forge/work-report-presets'
 export const emptyFactoryLedger = (): FactoryLedger => ({ schemaVersion: 1, entries: {} })
+// The background MCP initializer and the explicit settings action share one writer.
+let registrationQueue: Promise<unknown> = Promise.resolve()
+export function serializeFactoryRegistration<T>(action: () => Promise<T>): Promise<T> {
+  const next = registrationQueue.then(action)
+  registrationQueue = next.catch(() => {})
+  return next
+}
+export function hasRegisteredReports(data: AppData) {
+  return reportKinds.some(kind => data.factoryPresets?.entries[`schedule:report-${kind}:v1`]?.state === 'installed')
+}
 export function validateFactoryLedger(value: unknown): FactoryLedger | undefined {
   if (value === undefined) return undefined
   const v = value as FactoryLedger
@@ -20,10 +30,12 @@ export const presetMarker = (kind: ReportKind) => `[DSH-Forge:preset:report-${ki
 export function schedulePreset(kind: ReportKind, data: AppData) {
   const title = {daily:'工作日报',weekly:'工作周报',monthly:'工作月报'}[kind]
   const directory = programDirectory(data)
+  const settings = (validateWorkReports(data.workReports) || emptyWorkReports()).schedules[kind]
+  const time = `${settings.time}:00`, [hour, minute] = settings.time.split(':').map(Number)
   return {
     title,
     prompt: `${presetMarker(kind)}\n请使用 forge-work-reports 技能生成${title}。时区 Asia/Shanghai，统计上一个已结束的完整${kind === 'daily' ? '自然日' : kind === 'weekly' ? '自然周（周一开始）' : '自然月'}。读取工作区“${directory}”内“工作报告/事实资料”中的带日期 Markdown 记录，逐项核对统计周期、采集时间和来源。只依据已保存的工作任务、目标验收、已允许上报的回执和文档元数据，不能推测工作量或读取未上报对话、消息托管内容、凭据。资料缺失或过期必须说明，不能将空资料写成没有工作。将报告保存为工作报告/${kind}-<统计周期起始日期>.md；同名文件存在时创建新版本，不覆盖人工修改。报告包含成果、待办、风险、引用文件与资料覆盖范围。不发送外部消息。`,
-    timing: kind === 'daily' ? {kind:'daily',daily:{time:'18:00:00',time_zone:'Asia/Shanghai'}} : kind === 'weekly' ? {kind:'weekly',weekly:{time:'18:00:00',time_zone:'Asia/Shanghai',weekdays:[1]}} : {kind:'cron',cron:{expression:'0 18 1 * *',time_zone:'Asia/Shanghai'}},
+    timing: kind === 'daily' ? {kind:'daily',daily:{time,time_zone:'Asia/Shanghai'}} : kind === 'weekly' ? {kind:'weekly',weekly:{time,time_zone:'Asia/Shanghai',weekdays:[settings.weekday]}} : {kind:'cron',cron:{expression:`${minute} ${hour} ${settings.day} * *`,time_zone:'Asia/Shanghai'}},
     target: {kind:'new',create:{cwd:directory,agentPreset:'standard'}},
   }
 }
@@ -44,7 +56,9 @@ export interface PresetDriver {
   save: (ledger: FactoryLedger) => Promise<void>
 }
 /** Once imported, ownership moves to Harness, including deletion. Never reconcile defaults over user choices. */
-export async function installFactoryPresets(data: AppData, context: FactoryContext, driver: PresetDriver) {
+export async function installFactoryPresets(data: AppData, context: FactoryContext, driver: PresetDriver, options: { reports?: ReportKind[]; includeMcp?: boolean } = {}) {
+  const settings = validateWorkReports(data.workReports) || emptyWorkReports()
+  const selected = reportKinds.filter(kind => options.reports?.includes(kind) && settings.schedules[kind].enabled)
   let ledger = structuredClone(data.factoryPresets || emptyFactoryLedger())
   const mark = async (key: string, value: PresetReceipt) => {
     const next = { ...ledger, entries: { ...ledger.entries, [key]: value } }
@@ -53,7 +67,7 @@ export async function installFactoryPresets(data: AppData, context: FactoryConte
   const issues: string[] = []
   const attempt = async (action: () => Promise<void>) => { try { await action() } catch (error) { issues.push(error instanceof Error ? error.message : '引擎预设登记失败') } }
   const pluginKey = 'plugin:work-report-presets:v1'
-  await attempt(async () => {
+  if (selected.length) await attempt(async () => {
     if (ledger.entries[pluginKey]?.state === 'installed') return
     const bundles = await driver.rpc<{name:string;installed:boolean;enabled:boolean}[]>('pluginManager/listBundles')
     if (bundles.some(bundle => bundle.name === bundleName && (bundle.installed || bundle.enabled))) { await mark(pluginKey,{state:'installed',engineId:bundleName}); return }
@@ -65,7 +79,7 @@ export async function installFactoryPresets(data: AppData, context: FactoryConte
     await mark(pluginKey,{state:'installed',engineId:bundleName})
     if (result.application === 'restart-required') issues.push('报告插件已登记，将在下次启动引擎时生效')
   })
-  for (const [name, server] of Object.entries(context.mcp)) await attempt(async () => {
+  for (const [name, server] of Object.entries(options.includeMcp === false ? {} : context.mcp)) await attempt(async () => {
     const key = `mcp:${name}:v1`
     if (ledger.entries[key]?.state === 'installed') return
     const description = await driver.rpc<{writable:boolean;namespaces:Namespace[]}>('settings/describe')
@@ -78,10 +92,11 @@ export async function installFactoryPresets(data: AppData, context: FactoryConte
     }
     await mark(key,{state:'installed',engineId:name})
   })
-  if (context.unavailable.length) issues.push(`随附组件未就绪：${context.unavailable.join('、')}；未写入无效 MCP 配置`)
+  const unavailable = selected.length ? context.unavailable : context.unavailable.filter(name => !/报告|pnpm/i.test(name))
+  if (options.includeMcp !== false && unavailable.length) issues.push(`随附组件未就绪：${unavailable.join('、')}；未写入无效 MCP 配置`)
   // Do not activate report jobs until their declared skill plugin has been registered.
   if (ledger.entries[pluginKey]?.state !== 'installed') return {ledger,issues}
-  for (const kind of reportKinds) await attempt(async () => {
+  for (const kind of selected) await attempt(async () => {
     const key = `schedule:report-${kind}:v1`
     if (ledger.entries[key]?.state === 'installed') return
     const catalog = await driver.rpc<ScheduleEntry[]>('schedule/catalog')

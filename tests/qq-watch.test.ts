@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyWatchSnapshot, classifyWechatMessage, defaultWatchConfig, emptyWatchMemory, isChannelIsolated, watchStorageKey, type WatchConfig, type WatchSnapshot } from '../src/features/operations/wechat-watch-model.ts'
 import { hydrate, initialData } from '../src/model/index.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 const config = (): WatchConfig => ({ ...defaultWatchConfig(), enabled: true, rules: [{ name: '虚构同名会话', kind: 'contact', mentionsOnly: false }] })
 const snapshot = (preview: string, channel: 'wechat' | 'qq' = 'qq'): WatchSnapshot => ({ channel, state: 'ready', reason: '', source: 'uia', sourceSession: `${channel}:fixture`, sampledAt: '2026-12-03T03:00:00Z', partial: false, items: [{ name: '虚构同名会话', preview, kind: 'unknown', unread: null, unreadCount: null, mentionedMe: null }] })
@@ -17,8 +18,9 @@ test('QQ与微信同名会话独立隔离；不影响其他渠道', () => {
 })
 
 test('保留微信旧配置键，QQ使用独立持久化键', () => {
-  assert.equal(watchStorageKey('D:\\示例', 'wechat'), 'forge:wechat-watch:v1:D:/示例')
-  assert.notEqual(watchStorageKey('D:/示例', 'wechat'), watchStorageKey('D:/示例', 'qq'))
+  const normalizedRoot = TEST_PATHS.root.replaceAll('\\', '/')
+  assert.equal(watchStorageKey(TEST_PATHS.root, 'wechat'), `forge:wechat-watch:v1:${normalizedRoot}`)
+  assert.notEqual(watchStorageKey(normalizedRoot, 'wechat'), watchStorageKey(normalizedRoot, 'qq'))
 })
 
 test('跨渠道或缺少来源标签的快照拒绝导入', () => {
@@ -64,9 +66,9 @@ test('QQ特殊类型仅保留标签，不把附件地址带进观察记录', () 
 })
 
 test('手工QQ待办可保存恢复，旧微信渠道兼容', () => {
-  const state = initialData('D:/示例')
+  const state = initialData(TEST_PATHS.root)
   state.operations.messages.push({ id: 'fixture', channel: 'qq', customerId: '', sender: '虚构同名会话', summary: '手工待办', intent: '', risk: 'L2', isGroup: false, state: 'pending', draft: '', receivedAt: '', updatedAt: '' })
-  assert.equal(hydrate(state, 'D:/示例').operations.messages[0].channel, 'qq')
+  assert.equal(hydrate(state, TEST_PATHS.root).operations.messages[0].channel, 'qq')
   state.operations.messages[0].channel = 'wechat'
-  assert.equal(hydrate(state, 'D:/示例').operations.messages[0].channel, 'wechat')
+  assert.equal(hydrate(state, TEST_PATHS.root).operations.messages[0].channel, 'wechat')
 })

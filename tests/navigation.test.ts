@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { moveNavigationItem, navigationDropAt, showsDocumentExplorer, workingNavigationPages } from '../src/app/layout/navigation.ts'
 import { initialData, type Page } from '../src/model/index.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 const order: Page[] = ['home', 'chat', 'neural', 'operations', 'documents']
 
@@ -30,7 +31,7 @@ test('鼠标按图标中点落位，可移动到首尾，原位置释放不触�
 })
 
 test('顶部导航只按真实运行中的目标、任务、交付和会话点亮', () => {
-  const data = initialData('D:\\Forge')
+  const data = initialData(TEST_PATHS.root)
   data.missions.push({ id: 'mission', requestId: 'request', sessionId: 'session', title: '学习', goal: '', sceneId: 'learning', directory: '', mode: 'learning', status: 'running', createdAt: '', updatedAt: '' })
   data.tasks.push({ id: 'task', title: '执行', detail: '', sceneId: 'daily', status: 'doing', createdAt: '', updatedAt: '' })
   data.operations.deliveries.push({ id: 'delivery', customerId: '', title: '交付', kind: 'paid', month: '2026-12', status: 'doing', dueAt: '', expectedAmountMinor: 0, acceptance: '', quadrant: 'plan', priorityReason: '', effortPoints: 1, owner: '', blocked: false, priorityUpdatedAt: '', priorityHistory: [], createdAt: '', updatedAt: '' })

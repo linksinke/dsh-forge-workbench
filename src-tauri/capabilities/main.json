@@ -8,6 +8,7 @@
     "core:default",
     "workbench",
     "factory-presets",
+    "self-iteration",
     "knowledge-archive",
     "core:window:allow-close",
     "core:window:allow-destroy",

@@ -101,6 +101,7 @@ struct EngineInner {
     startup_ready: Option<oneshot::Receiver<(String, String)>>,
     address_ready_ms: Option<u64>,
     auth_ready_ms: Option<u64>,
+    carrier_import_ms: Option<u64>,
     child: Option<tokio::process::Child>,
     owner: Option<ProcessOwner>,
     origin: Option<String>,
@@ -184,6 +185,7 @@ impl Engine {
             "lastStartupMs": inner.last_startup_ms,
             "addressReadyMs": inner.address_ready_ms,
             "authReadyMs": inner.auth_ready_ms,
+            "carrierImportMs": inner.carrier_import_ms,
             "version": "0.2.3-alpha.3",
             "nodeReady": self.paths.node().is_file(),
             "engineReady": self.paths.engine_entry().is_file()
@@ -266,6 +268,7 @@ impl Engine {
             patches.push(patch);
         }
         self.set_startup_stage("正在启动官方引擎进程").await;
+        self.inner.lock().await.carrier_import_ms = None;
         let mut command = tokio::process::Command::new(self.paths.node());
         command
             .arg(crate::factory_presets::launcher(&self.paths)?)
@@ -303,9 +306,19 @@ impl Engine {
                 // Startup output may carry credentials. It is never forwarded or logged.
             }
         });
+        let diagnostic_inner = self.inner.clone();
         tokio::spawn(async move {
             let mut lines = BufReader::new(stderr).lines();
-            while let Ok(Some(_line)) = lines.next_line().await {}
+            while let Ok(Some(line)) = lines.next_line().await {
+                if let Some(elapsed) = parse_import_milestone(&line) {
+                    let mut inner = diagnostic_inner.lock().await;
+                    inner.carrier_import_ms = Some(elapsed);
+                    if inner.starting && inner.origin.is_none() {
+                        inner.startup_stage = Some("官方模块已加载，正在初始化引擎配置与插件".into());
+                    }
+                }
+                // All other stderr remains private and is discarded.
+            }
         });
         {
             let mut inner = self.inner.lock().await;
@@ -791,6 +804,10 @@ impl Engine {
     }
 }
 
+fn parse_import_milestone(line: &str) -> Option<u64> {
+    line.strip_prefix("FORGE_ENGINE_IMPORT_MS ")?.parse::<u64>().ok().filter(|value| *value <= 1_200_000)
+}
+
 fn web_arguments(patches: &[PathBuf]) -> Vec<OsString> {
     let mut arguments = vec![OsString::from("--profile"), OsString::from("web")];
     // Launcher flags must precede the first flag owned by the web profile.
@@ -873,6 +890,14 @@ mod tests {
         );
         assert!(parse_startup_url("dsh web: http://evil.example/?token=private").is_none());
         assert!(parse_startup_url("dsh web: opening the default browser").is_none());
+    }
+
+    #[test]
+    fn startup_import_milestone_accepts_only_bounded_numeric_payload() {
+        assert_eq!(parse_import_milestone("FORGE_ENGINE_IMPORT_MS 1234"), Some(1234));
+        for text in ["FORGE_ENGINE_IMPORT_MS -1", "FORGE_ENGINE_IMPORT_MS 1200001", "FORGE_ENGINE_IMPORT_MS token=private", "official warning", "FORGE_ENGINE_IMPORT_MS 12 extra"] {
+            assert_eq!(parse_import_milestone(text), None);
+        }
     }
 
     #[tokio::test]

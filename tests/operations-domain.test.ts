@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initialData, type Customer, type Delivery, type PaymentTransaction } from '../src/model/index.ts'
 import { allocatePayment, customerAttention, deliveryCollected, parseMoney, paymentAllocated, quadrantEffort, reconcilePayment, updateDeliveryPriority } from '../src/features/operations/operations-domain.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 const customer: Customer = { id: 'customer', name: '测试客户', source: '介绍', stage: 'active', tier: 'normal', note: '', createdAt: '', updatedAt: '' }
 const delivery: Delivery = { id: 'delivery', customerId: customer.id, title: '交付方案', kind: 'paid', month: '2026-12', status: 'doing', dueAt: '2026-12-01', expectedAmountMinor: 120000, acceptance: '', quadrant: 'unassessed', priorityReason: '', effortPoints: 0, owner: '', blocked: false, priorityUpdatedAt: '', priorityHistory: [], createdAt: '', updatedAt: '' }
@@ -14,7 +15,7 @@ test('金额输入只接受两位小数以内的正数', () => {
 })
 
 test('流水支持分次核销并保持金额守恒', () => {
-  const operations = { ...initialData('D:\\Forge').operations, customers: [customer], deliveries: [delivery], payments: [payment] }
+  const operations = { ...initialData(TEST_PATHS.root).operations, customers: [customer], deliveries: [delivery], payments: [payment] }
   const partial = allocatePayment(operations, payment.id, delivery.id, 40000, 'a1', 'now')
   assert.equal(partial.payments[0].status, 'partial')
   assert.equal(paymentAllocated(partial, payment.id), 40000)
@@ -27,7 +28,7 @@ test('流水支持分次核销并保持金额守恒', () => {
 })
 
 test('待回复、逾期交付和待核对资金共同提升客户关注度', () => {
-  const data = initialData('D:\\Forge').operations
+  const data = initialData(TEST_PATHS.root).operations
   data.customers = [customer]
   data.deliveries = [delivery]
   data.payments = [payment]
@@ -40,7 +41,7 @@ test('待回复、逾期交付和待核对资金共同提升客户关注度', ()
 })
 
 test('四象限按计划精力计算占比并记录迁移依据', () => {
-  const data = initialData('D:\Forge').operations
+  const data = initialData(TEST_PATHS.root).operations
   data.deliveries = [delivery]
   const planned = updateDeliveryPriority(data, delivery.id, { quadrant: 'plan', priorityReason: '长期价值', effortPoints: 60, owner: '本人', blocked: false }, '2026-12-02T10:00:00Z')
   const fired = updateDeliveryPriority(planned, delivery.id, { quadrant: 'fire', priorityReason: '交付窗口临近', effortPoints: 25, owner: '本人', blocked: true }, '2026-12-02T11:00:00Z')

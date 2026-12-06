@@ -3,9 +3,10 @@ import test from 'node:test'
 import { initialData, hydrate } from '../src/model/index.ts'
 import { roundChain, sessionRoundService, validateSessionRounds } from '../src/features/mission/session-rounds.ts'
 import type { EngineRpc } from '../src/features/mission/scene-sessions.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 function fixture() {
-  let state = initialData('D:\\synthetic'), cursor = 5, serial = 0, forks = 0
+  let state = initialData(TEST_PATHS.root), cursor = 5, serial = 0, forks = 0
   let running = false, queued = false, waiting = false, cold = false, open = false, interrupted = false
   let loseResponse = false, saveBeforeFails = false, saveAfterFails = false, verificationFails = false, changeAtFork = false
   const calls: { method: string; args: any }[] = [], children = new Set<string>()
@@ -13,7 +14,7 @@ function fixture() {
     calls.push({ method, args }); const request = args.request as any
     if (method === 'session/state') return { cursor, active: !cold, running, queue: cold ? null : queued ? [{}] : [], pendingInput: waiting ? ['question'] : [] } as T
     if (method === 'session/projections') return { kind: 'sequenced', asOfSeq: cursor, values: { inbox: { 'next-turn': queued ? [{}] : [], 'next-step': [] }, turnBoundary: { openTurnStartSeq: open ? 1 : null } } } as T
-    if (method === 'session/list') return { items: [{ sessionId: 'parent', cwd: 'D:\\original' }, ...[...children].map(sessionId => ({ sessionId, cwd: verificationFails ? 'E:\\wrong' : 'd:/original/' }))] } as T
+    if (method === 'session/list') return { items: [{ sessionId: 'parent', cwd: TEST_PATHS.root }, ...[...children].map(sessionId => ({ sessionId, cwd: verificationFails ? TEST_PATHS.externalRoot : TEST_PATHS.root.toLowerCase().replaceAll('\\', '/') + '/' }))] } as T
     if (method === 'session/events') {
       if (request.address.sessionId === 'parent') return { cursor, hasMore: false, records: [{ event: { type: 'turn/end', seq: cursor, data: { reason: { kind: interrupted ? 'interrupted' : 'completed' } } } }] } as T
       return { cursor: request.throughSeq, hasMore: true, records: [{ event: { type: 'session/end-seed', seq: request.throughSeq, data: { inherited: true } } }] } as T
@@ -120,5 +121,5 @@ test('轮次关联兼容旧数据、持久恢复并拒绝损坏与循环', async
   assert.deepEqual(validateSessionRounds(undefined), [])
   const link = f.state.sessionRounds![0]
   for (const broken of [[{}], [link, { ...link, id: 'duplicate' }], [{ ...link, sessionId: 'parent' }], [link, { ...link, id: 'cycle', parentSessionId: 'child-1', sessionId: 'parent' }]]) assert.throws(() => validateSessionRounds(broken), /损坏/)
-  assert.deepEqual(roundChain({ portableRoot: 'E:\\moved', sessionRounds: [link] }, 'parent'), ['parent'])
+  assert.deepEqual(roundChain({ portableRoot: TEST_PATHS.movedRoot, sessionRounds: [link] }, 'parent'), ['parent'])
 })

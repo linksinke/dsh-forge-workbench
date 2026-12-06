@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { hydrate, initialData, type Mission, type Task } from '../src/model/index.ts'
 import { readNotification, withWorkNotifications } from '../src/features/notifications/work-notifications.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
-const root = 'D:\\Forge'
+const root = TEST_PATHS.root
 const time = '2026-12-02T01:00:00.000Z'
 const mission = (values: Partial<Mission> = {}): Mission => ({ id: 'm', requestId: 'r', sessionId: 'session', title: '整理资料', goal: '形成报告', sceneId: 'daily', directory: root, mode: 'auto', status: 'queued', createdAt: time, updatedAt: time, ...values })
 const task = (values: Partial<Task> = {}): Task => ({ id: 't', title: '整理笔记', detail: '', status: 'todo', sceneId: 'daily', createdAt: time, updatedAt: time, ...values })
@@ -88,7 +89,7 @@ test('通知保留最近200条，重启恢复读状态并保留对象身份', ()
   const data = withWorkNotifications(base, { ...base, tasks: Array.from({ length: 205 }, (_, index) => task({ id: `t-${index}` })) }, time)
   assert.equal(data.notifications.length, 200)
   const read = readNotification(data, data.notifications[0].id)
-  const restored = hydrate(read, 'E:\\Forge')
+  const restored = hydrate(read, TEST_PATHS.movedRoot)
   assert.equal(restored.notifications.length, 200)
   assert.deepEqual(restored.notifications, read.notifications)
   assert.equal(restored.notifications[0].read, true)

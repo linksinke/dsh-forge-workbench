@@ -1,11 +1,12 @@
 import { useRef, useState } from 'react'
 import { FileText, FolderOpen } from 'lucide-react'
 import { Button, Modal } from '@/components/ui'
-import { call, native } from '@/lib/native'
+import { call, native, rpc } from '@/lib/native'
 import type { AppData } from '@/model'
 import { centerOf } from '../mission/agent-center'
 import { ConversationReporting } from '../mission/ConversationReporting'
-import { addReport, emptyWorkReports, reportTitles, type ReportKind, type ReportRecord } from './work-reports'
+import { addReport, emptyWorkReports, reportTitles, type ReportKind, type ReportRecord, type ReportSchedule } from './work-reports'
+import { installFactoryPresets, reportKinds, serializeFactoryRegistration, type FactoryContext } from '../engine-presets/factory-presets'
 import { FactoryPresetStatus } from '../engine-presets/FactoryPresetStatus'
 import { exportWorkReport } from './report-export'
 import '../mission/reporting.css'
@@ -21,7 +22,7 @@ import '../mission/reporting.css'
  * @param props.schedulerError 定时报告调度器的错误信息，存在时展示告警
  * @returns 报告生成、报告记录、对话上报三个设置分区及报告预览弹窗的 React 节点
  */
-export function WorkReportSettings({ data, update, persist, report, schedulerError }: { data: AppData; update: (fn: (data: AppData) => AppData) => void; persist: (fn: (data: AppData) => AppData) => Promise<void>; report: (text: string) => void; schedulerError?: string }) {
+export function WorkReportSettings({ data, update, persist, report, schedulerError, connected = false }: { data: AppData; update: (fn: (data: AppData) => AppData) => void; persist: (fn: (data: AppData) => AppData) => Promise<void>; report: (text: string) => void; schedulerError?: string; connected?: boolean }) {
   const state = data.workReports || emptyWorkReports(), center = centerOf(data)
   const [preview, setPreview] = useState(''), [busy, setBusy] = useState(false), lock = useRef(false)
   const run = async (action: () => Promise<void>) => {
@@ -34,9 +35,44 @@ export function WorkReportSettings({ data, update, persist, report, schedulerErr
     const path = await exportWorkReport(data, record, { read: path => call('read_document', { path }), write: (path, content) => call('write_document', { path, content, expectedRevision: null }), persist })
     report(`报告已保存：${path}`)
   })
+  const selected = reportKinds.filter(kind => state.schedules[kind].enabled)
+  const changeSchedule = (kind: ReportKind, patch: Partial<ReportSchedule>) => update(source => {
+    const reports = source.workReports || emptyWorkReports()
+    return { ...source, workReports: { ...reports, schedules: { ...reports.schedules, [kind]: { ...reports.schedules[kind], ...patch } } } }
+  })
+  const saveSchedules = async () => {
+    await persist(source => ({ ...source, workReports: { ...(source.workReports || emptyWorkReports()), schedules: state.schedules } }))
+  }
+  const register = () => run(async () => {
+    await saveSchedules()
+    await serializeFactoryRegistration(async () => {
+      // Capture the persisted snapshot after any background MCP registration.
+      let snapshot: AppData | undefined
+      await persist(source => { snapshot = source; return source })
+      if (!snapshot) throw new Error('报告配置尚未保存，请重试')
+      const context = await call<FactoryContext>('factory_preset_context')
+      const result = await installFactoryPresets(snapshot, context, { rpc, save: ledger => persist(source => ({ ...source, factoryPresets: ledger })) }, { reports: selected, includeMcp: false })
+      report(result.issues.length ? result.issues.join('；') : '所选报告已登记到 Harness；时间、启停和删除可在 Harness 管理')
+    })
+  })
   return <>
     <section className="settings-card"><header className="settings-card-head"><FileText size={20}/><div><h2>工作日报、周报、月报</h2><p>依据实际任务、验收、已上报回执与文档生成独立版本</p></div></header><div className="settings-card-body">
       <FactoryPresetStatus data={data} report={report}/>
+      <p className="muted">首次连接不会创建或启用报告任务。选择要登记的报告并设置时间，保存配置后点击“登记到 Harness”，引擎才会按计划执行。已登记任务的时间、启停和删除由 Harness 管理。</p>
+      {reportKinds.map(kind => {
+        const schedule = state.schedules[kind], installed = data.factoryPresets?.entries[`schedule:report-${kind}:v1`]?.state === 'installed'
+        return <div className="report-schedule" key={`schedule-${kind}`}>
+          <strong>{reportTitles[kind]}</strong>
+          {installed ? <span className="muted">已登记，请在 Harness 调整时间与启停</span> : <>
+            <label><input type="checkbox" checked={schedule.enabled} disabled={busy} onChange={event => changeSchedule(kind, { enabled: event.target.checked })}/>登记此报告</label>
+            <label>时间<input type="time" value={schedule.time} disabled={busy || !schedule.enabled} onChange={event => changeSchedule(kind, { time: event.target.value || schedule.time })}/></label>
+            {kind === 'weekly' && <label>每周<select value={schedule.weekday} disabled={busy || !schedule.enabled} onChange={event => changeSchedule(kind, { weekday: Number(event.target.value) })}>{['周一','周二','周三','周四','周五','周六','周日'].map((label, index) => <option value={index + 1} key={index}>{label}</option>)}</select></label>}
+            {kind === 'monthly' && <label>每月<input type="number" min="1" max="28" value={schedule.day} disabled={busy || !schedule.enabled} onChange={event => { const day = Number(event.target.value); if (Number.isInteger(day) && day >= 1 && day <= 28) changeSchedule(kind, { day }) }}/>日</label>}
+          </>}
+        </div>
+      })}
+      <div className="settings-actions"><Button disabled={busy} onClick={() => { void run(async () => { await saveSchedules(); report('报告配置已保存，尚未登记的任务不会自动启动') }) }}>保存配置</Button><Button variant="primary" disabled={!native || !connected || busy || !selected.some(kind => data.factoryPresets?.entries[`schedule:report-${kind}:v1`]?.state !== 'installed')} onClick={() => { void register() }}>登记到 Harness</Button></div>
+      <p className="muted">时区为北京时间（Asia/Shanghai）。{!connected && '连接 Harness 后可登记，离线时可先保存配置。'}</p>
       <p className="muted">下方可立即生成当前周期的事实快照并保存在文档库。Harness 定时生成的 AI 报告在对应引擎会话和程序工作区的“工作报告”目录查看。</p>
       {(Object.keys(reportTitles) as ReportKind[]).map(kind => <div className="report-schedule" key={kind}>
         <span>{reportTitles[kind]}</span>

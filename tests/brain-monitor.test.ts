@@ -4,6 +4,10 @@ import { defaultBrainSession, formatUsage, readProjectionBatch, recentSessions, 
 import { initialData } from '../src/model/index.ts'
 import { buildNeuralGraph } from '../src/features/mission/neural-graph.ts'
 import type { Mission, Task } from '../src/model/index.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
+
+const mission = (id: string, status: Mission['status'], verification?: Mission['verification']): Mission => ({ id, requestId: id, sessionId: `s-${id}`, sceneId: 'scene', directory: TEST_PATHS.root, title: id, goal: id, mode: 'auto', status, createdAt: '2026-12-02', updatedAt: '2026-12-02', verification })
+const task = (id: string, status: Task['status']): Task => ({ id, status, sceneId: 'scene', title: id, detail: id, createdAt: '2026-12-02', updatedAt: '2026-12-02' })
 
 test('用量遵循官方四个互斥桶，输出不重复累加解码与 reasoning', () => {
   const stat = sessionUsage({ tokenUsage: { uncachedInputTokens: 10, outputTokens: 20, cacheReadTokens: 30, cacheWriteTokens: 40, reasoningTokens: 7 }, sessionStats: { turns: 2, steps: 3, decodeTokens: 20, decodeMs: 500 } })
@@ -42,9 +46,6 @@ test('默认会话按实际 cwd 对应场景，不跨目录借用会话', () => 
   assert.equal(defaultBrainSession(list, 'D:/new'), '')
 })
 
-const mission = (id: string, status: Mission['status'], verification?: Mission['verification']): Mission => ({ id, requestId: id, sessionId: `s-${id}`, sceneId: 'scene', directory: 'D:/work', title: id, goal: id, mode: 'auto', status, createdAt: '2026-12-02', updatedAt: '2026-12-02', verification })
-const task = (id: string, status: Task['status']): Task => ({ id, status, sceneId: 'scene', title: id, detail: id, createdAt: '2026-12-02', updatedAt: '2026-12-02' })
-
 test('完成状态须有核验通过，任务不伪造与会话的关联', () => {
   const work = watchedWork({ missions: [mission('running', 'running'), mission('unverified', 'verify'), mission('done', 'verify', { status: 'pass', summary: 'ok', checkedAt: '', files: [] }), mission('stopped', 'cancelled'), mission('failed', 'verify', { status: 'fail', summary: 'missing', checkedAt: '', files: [] })], tasks: [task('todo', 'todo'), task('doing', 'doing'), task('complete', 'done')] })
   assert.equal(work[0].state, 'attention')
@@ -56,7 +57,7 @@ test('完成状态须有核验通过，任务不伪造与会话的关联', () =>
 })
 
 test('进行中统一包含实际运行目标和doing任务，排队和连接阶段不误计执行', () => {
-  const data = initialData('D:\\测试')
+  const data = initialData(TEST_PATHS.root)
   data.missions = [mission('run', 'running'), mission('queue', 'queued'), mission('start', 'starting'), mission('input', 'input'), mission('verify', 'verify'), mission('recover', 'recovering'), mission('error', 'error'), mission('done', 'verify', { status: 'pass', summary: 'ok', checkedAt: '', files: [] }), mission('stop', 'cancelled')]
   data.tasks = [task('doing', 'doing'), task('todo', 'todo'), task('done-task', 'done')]
   const summary = workSummary(data)

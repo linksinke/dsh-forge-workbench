@@ -60,6 +60,7 @@ export const primaryNav: NavItem[] = [
   { page: 'drawing', kind: 'primary' },
   { page: 'learning', kind: 'primary' },
   { page: 'exploration', kind: 'primary' },
+  { page: 'self-iteration', kind: 'primary' },
 ]
 
 /** 工作工具：通过图标直接进入 */

@@ -4,16 +4,17 @@ import { artifactPlan, summarizeChecks } from '../src/features/mission/verificat
 import { missionHistory } from '../src/features/mission/mission-history.ts'
 import { missionOutcome } from '../src/features/mission/missions.ts'
 import type { Mission } from '../src/model/index.ts'
-import type { WireEvent } from '../src/features/chat/conversation.ts'
+import { eventRecord } from './fixtures/events.ts'
+import { TEST_FILES, TEST_PATHS, v1Path } from './fixtures/paths.ts'
 
-const mission: Mission = { id: 'm', requestId: 'req', sessionId: 's', title: '', goal: '', sceneId: 'daily', directory: 'D:\\Forge\\场景工作区\\daily', mode: 'auto', status: 'verify', createdAt: '', updatedAt: '' }
-const record = (seq: number, type: string, data: Record<string, unknown>) => ({ event: { seq, type, data, time: 0 } as WireEvent })
-const history = [record(1, 'turn/start', { turn: 1 }), record(2, 'user/message', { source: { rpcId: 'req' } }), record(3, 'tool/call', { name: 'write', callId: 'c', arguments: JSON.stringify({ file_path: '报告.md', content: '正文' }) }), record(4, 'tool/result', { message: { toolCallId: 'c' } }), record(5, 'turn/end', { turn: 1, reason: { kind: 'completed' } })]
+const mission: Mission = { id: 'm', requestId: 'req', sessionId: 's', title: '', goal: '', sceneId: 'daily', directory: v1Path.scene('daily', TEST_PATHS.root), mode: 'auto', status: 'verify', createdAt: '', updatedAt: '' }
+const record = (seq: number, type: string, data: Record<string, unknown>) => eventRecord(type, seq, data, 0)
+const history = [record(1, 'turn/start', { turn: 1 }), record(2, 'user/message', { source: { rpcId: 'req' } }), record(3, 'tool/call', { name: 'write', callId: 'c', arguments: JSON.stringify({ file_path: TEST_FILES.report, content: '正文' }) }), record(4, 'tool/result', { message: { toolCallId: 'c' } }), record(5, 'turn/end', { turn: 1, reason: { kind: 'completed' } })]
 
 test('文件核验关联本次请求和成功工具结果，保留最后一次write内容', () => {
-  const more = [record(5, 'tool/call', { name: 'write', callId: 'c2', arguments: JSON.stringify({ file_path: '报告.md', content: '修订' }) }), record(6, 'tool/result', { message: { toolCallId: 'c2' } }), record(7, 'turn/end', { turn: 1 })]
+  const more = [record(5, 'tool/call', { name: 'write', callId: 'c2', arguments: JSON.stringify({ file_path: TEST_FILES.report, content: '修订' }) }), record(6, 'tool/result', { message: { toolCallId: 'c2' } }), record(7, 'turn/end', { turn: 1 })]
   const plan = artifactPlan(mission, [...history.slice(0, 4), ...more], true)
-  assert.deepEqual(plan.candidates, [{ path: '报告.md', content: '修订', callSeq: 5 }])
+  assert.deepEqual(plan.candidates, [{ path: TEST_FILES.report, content: '修订', callSeq: 5 }])
   assert.equal(plan.sourceEndSeq, 7)
   assert.equal(artifactPlan({ ...mission, requestId: 'other' }, history, true).candidates.length, 0)
   assert.equal(artifactPlan(mission, history, false).candidates.length, 0)

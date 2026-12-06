@@ -1,0 +1,4 @@
+[[permission]]
+identifier = "self-iteration"
+description = "仅主工作台显式准备自我研发工程与隔离候选，不提供自动发布能力"
+commands.allow = ["self_iteration"]

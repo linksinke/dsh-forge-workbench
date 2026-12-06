@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AppData, EngineStatus } from '@/model'
 import { call, native, rpc } from '@/lib/native'
-import { installFactoryPresets, reportFactFiles, type FactoryContext } from './factory-presets'
+import { hasRegisteredReports, installFactoryPresets, reportFactFiles, serializeFactoryRegistration, type FactoryContext } from './factory-presets'
 import { programDirectory } from '../mission/program-workspace'
 import { centerOf } from '../mission/agent-center'
 import { reportsToConsole } from '../mission/report-routing'
@@ -19,11 +19,14 @@ export function useFactoryPresets(data: AppData | undefined, engine: EngineStatu
       if (running || !latest.current) return
       running = true
       try {
-        if (!installation) installation = (async () => {
+        if (!installation) installation = serializeFactoryRegistration(async () => {
+          let snapshot: AppData | undefined
+          await persist(source => { snapshot = source; return source })
+          if (!snapshot) throw new Error('未能读取已保存的引擎登记状态')
           const context = await call<FactoryContext>('factory_preset_context')
-          const result = await installFactoryPresets(latest.current!,context,{rpc,save: ledger => persist(state => ({...state,factoryPresets:ledger}))})
+          const result = await installFactoryPresets(snapshot,context,{rpc,save: ledger => persist(state => ({...state,factoryPresets:ledger}))})
           return result.issues
-        })().finally(() => { installation = undefined })
+        }).finally(() => { installation = undefined })
         const issues = await installation
         if (!disposed) setError(issues.join('；'))
       } catch { if (!disposed) setError('引擎预设初始化未完成，请检查引擎连接和设置中的登记状态') }
@@ -41,8 +44,9 @@ export function useReportFacts(data: AppData | undefined) {
   const latest = useRef(data); latest.current = data
   const [error,setError] = useState('')
   const directory = data ? programDirectory(data) : ''
+  const enabled = Boolean(data && hasRegisteredReports(data))
   useEffect(() => {
-    if (!native || !directory) return
+    if (!native || !directory || !enabled) return
     let disposed = false, busy = false, published = ''
     const run = async () => {
       if (busy || !latest.current) return
@@ -63,6 +67,6 @@ export function useReportFacts(data: AppData | undefined) {
     void run()
     const timer = setInterval(() => { void run() },300000)
     return () => { disposed = true; clearInterval(timer) }
-  },[directory])
+  },[directory,enabled])
   return error
 }

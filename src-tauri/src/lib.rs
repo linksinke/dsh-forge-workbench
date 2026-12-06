@@ -7,7 +7,9 @@ mod document_explorer;
 mod knowledge_archive;
 mod engine;
 mod factory_presets;
+mod self_iteration;
 mod engine_ui;
+mod environment;
 mod learning_browser;
 mod logging;
 mod native_host;
@@ -131,7 +133,7 @@ async fn engine_start(workbench: State<'_, Workbench>) -> Result<Value, String> 
     let result = workbench.engine.start().await;
     let mut attrs = BTreeMap::from([("startup_mode", Value::String("bundled".into()))]);
     let status = workbench.engine.status().await;
-    for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs")] {
+    for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs"), ("carrier_import_ms", "carrierImportMs")] {
         if let Some(value) = status.get(field).filter(|value| value.is_u64()) { attrs.insert(key, value.clone()); }
     }
     if let Some(stage) = status.get("startupStage") { attrs.insert("startup_stage", stage.clone()); }
@@ -324,6 +326,7 @@ pub fn run() {
             local_mcp::local_mcp_control,
             bootstrap,
             factory_preset_context,
+            self_iteration::self_iteration,
             save_state,
             read_document,
             workspace_files,
@@ -367,7 +370,7 @@ pub fn run() {
                 let result = warm_engine.start().await;
                 let status = warm_engine.status().await;
                 let mut attrs = BTreeMap::from([("startup_mode", Value::String("native_prewarm".into()))]);
-                for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs"), ("startup_stage", "startupStage")] {
+                for (key, field) in [("address_ready_ms", "addressReadyMs"), ("auth_ready_ms", "authReadyMs"), ("carrier_import_ms", "carrierImportMs"), ("startup_stage", "startupStage")] {
                     if let Some(value) = status.get(field).filter(|value| !value.is_null()) { attrs.insert(key, value.clone()); }
                 }
                 if let Err(error) = &result { attrs.insert("error_type", Value::String(safe_error_type(error).into())); }

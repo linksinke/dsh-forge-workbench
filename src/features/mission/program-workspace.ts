@@ -1,8 +1,9 @@
 import type { AppData } from '../../model/index.ts'
+import { workspaceRoots } from '../../config/path-environment.ts'
 
 export interface ProgramWorkspace { directory: string; workspaceId?: string; canonicalDirectory?: string }
 export function defaultProgramDirectory(data: Pick<AppData, 'portableRoot' | 'layoutVersion'>) {
-  return `${data.portableRoot.replace(/[\\/]+$/, '')}\\${data.layoutVersion === 2 ? 'workspaces\\default' : '程序工作区'}`
+  return workspaceRoots(data.portableRoot, data.layoutVersion ?? 1).workspace
 }
 export function programDirectory(data: Pick<AppData, 'portableRoot' | 'programWorkspace' | 'layoutVersion'>) {
   return data.programWorkspace?.directory || defaultProgramDirectory(data)

@@ -10,6 +10,7 @@ import { centerOf, type VoiceScope, type VoiceSettings } from '@/features/missio
 import type { ReceiptSpeechControl } from '@/features/mission/useReceiptSpeech'
 import { ProgramWorkspacePanel } from './ProgramWorkspacePanel'
 import { WorkReportSettings } from '../reports/WorkReportSettings'
+import { RestartRecoverySettings } from '../mission/RestartRecoverySettings'
 import { programDirectory } from '../mission/program-workspace'
 
 interface Props { data: AppData; update: (fn: (s: AppData) => AppData) => void; report: (s: string) => void }
@@ -320,6 +321,7 @@ export function SettingsPage({
         </div>
       </section>
 
+      <RestartRecoverySettings data={data} persist={persist} report={report}/>
       <section className="settings-card">
         <header className="settings-card-head">
           <FolderOpen size={20} />
@@ -467,7 +469,7 @@ export function SettingsPage({
           )}
         </div>
       </section>
-        </> : tab === 'reports' ? <WorkReportSettings data={data} update={update} persist={persist} report={report} schedulerError={reportError}/> : tab === 'voice' ? <VoiceSettingsPanel data={data} update={update} report={report} speech={speech}/> : tab === 'logs' ? <LogManagementPanel report={report}/> : <SettingsExtensions data={data} update={update} report={report} engine={engine} tab={tab} />}
+        </> : tab === 'reports' ? <WorkReportSettings data={data} update={update} persist={persist} report={report} schedulerError={reportError} connected={engine.status === 'running' && engine.connected !== false}/> : tab === 'voice' ? <VoiceSettingsPanel data={data} update={update} report={report} speech={speech}/> : tab === 'logs' ? <LogManagementPanel report={report}/> : <SettingsExtensions data={data} update={update} report={report} engine={engine} tab={tab} />}
         </div>
       </section>
     </div>

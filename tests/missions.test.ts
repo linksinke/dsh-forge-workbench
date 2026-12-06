@@ -2,11 +2,12 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { missionOutcome, missionPrompt } from '../src/features/mission/missions.ts'
 import type { Mission } from '../src/model/index.ts'
-import type { WireEvent } from '../src/features/chat/conversation.ts'
+import { eventRecord } from './fixtures/events.ts'
+import { TEST_PATHS, v1Path } from './fixtures/paths.ts'
 
-const mission: Mission = { id: 'goal', requestId: 'request-2', sessionId: 'session', title: '保存报告', goal: '整理资料并保存报告', sceneId: 'daily', directory: 'D:\\Forge\\场景工作区\\daily', mode: 'debug', status: 'recovering', createdAt: '', updatedAt: '' }
+const mission: Mission = { id: 'goal', requestId: 'request-2', sessionId: 'session', title: '保存报告', goal: '整理资料并保存报告', sceneId: 'daily', directory: v1Path.scene('daily', TEST_PATHS.root), mode: 'debug', status: 'recovering', createdAt: '', updatedAt: '' }
 const idle = { running: false, pendingInput: [] as string[], queue: null }
-const record = (type: string, seq: number, data: Record<string, unknown>) => ({ event: { type, seq, time: 0, data } as WireEvent })
+const record = (type: string, seq: number, data: Record<string, unknown>) => eventRecord(type, seq, data, 0)
 const entered = [record('turn/start', 4, { turn: 2 }), record('user/message', 5, { source: { kind: 'user', rpcId: mission.requestId }, content: [] })]
 
 test('目标恢复只使用本次请求的执行证据', () => {

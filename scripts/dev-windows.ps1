@@ -11,7 +11,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $projectDirectory = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-if (-not $PortableRoot) { $PortableRoot = Join-Path $BuildRoot 'release' }
+if (-not $PortableRoot) { $PortableRoot = Join-Path $BuildRoot 'debug' }
 if (-not $NodeDirectory) { $NodeDirectory = Join-Path $BuildRoot 'build-tools\node-v24.22.3-win-x64' }
 $env:DSH_FORGE_ROOT = [IO.Path]::GetFullPath($PortableRoot)
 $env:CARGO_HOME = Join-Path $RustDirectory '.cargo'

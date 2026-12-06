@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { initialData } from '../src/model/index.ts'
 import { routeMission } from '../src/features/mission/mission-routing.ts'
+import { TEST_PATHS, v1Path } from './fixtures/paths.ts'
 
-const data = initialData('D:\\Forge')
+const data = initialData(TEST_PATHS.root)
 
 test('视频学习目标自动绑定学习场景的工作目录', () => {
   const route = routeMission(
@@ -13,7 +14,7 @@ test('视频学习目标自动绑定学习场景的工作目录', () => {
   )
   assert.equal(route.mode, 'learning')
   assert.equal(route.scene.id, 'learning')
-  assert.equal(route.scene.directory, 'D:\\Forge\\场景工作区\\learning')
+  assert.equal(route.scene.directory, v1Path.scene('learning', TEST_PATHS.root))
 })
 
 test('修复目标优先于其中的文档关键词', () => {
@@ -32,14 +33,14 @@ test('明确选择的工作方式保持有效，未配置的默认场景回退�
         id: 'custom',
         title: '自定义',
         description: '',
-        directory: 'D:\\Work',
+        directory: TEST_PATHS.projectRoot,
         color: '#fff'
       }
     ]
   }
   assert.equal(
     routeMission(custom, '学习课程', 'auto').scene.directory,
-    'D:\\Work'
+    TEST_PATHS.projectRoot
   )
 })
 

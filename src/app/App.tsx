@@ -18,6 +18,7 @@ import { DocumentLibraryProvider } from '@/features/documents/DocumentLibrary'
 import { DocumentFileExplorer } from '@/features/documents/DocumentFileExplorer'
 import { LearningPage } from '@/features/learning/Learning'
 import { ExplorationPage } from '@/features/exploration/ExplorationPage'
+import { SelfIterationPage } from '@/features/self-iteration/SelfIterationPage'
 import { AiSites } from '@/features/ai-sites/AiSites'
 import { type AiSiteId, aiSiteRefreshEvent } from '@/features/ai-sites/ai-sites'
 import { MissionControl } from '@/features/mission/MissionControl'
@@ -27,10 +28,12 @@ import { useOrchestrator } from '@/features/mission/orchestrator'
 import { useAgentCollector } from '@/features/mission/useAgentCollector'
 import { useWorkTracking, WorkTrackingContext } from '@/features/mission/WorkTracking'
 import { useLedgerCollector } from '@/features/mission/useLedgerCollector'
+import { useRestartRecovery } from '@/features/mission/useRestartRecovery'
 import { useReceiptSpeech } from '@/features/mission/useReceiptSpeech'
 import { useWorkReports } from '@/features/reports/useWorkReports'
 import { useFactoryPresets } from '@/features/engine-presets/useFactoryPresets'
 import { useProgramWorkspace } from '@/features/mission/useProgramWorkspace'
+import { workspaceRoots } from '@/config/path-environment'
 import { OperationsPage } from '@/features/operations/Operations'
 import { WechatWatchProvider } from '@/features/operations/WechatWatch'
 import { MessageCenterCollector } from '@/features/operations/MessageCenterCollector'
@@ -80,6 +83,7 @@ export default function App() {
   const workReportError = [presetError, factError].filter(Boolean).join('；')
   const programWorkspaceError = useProgramWorkspace(data, engine, workspace.persist)
   const [notice, setNotice] = useState('')
+  useRestartRecovery(data, control.sessions, control.sessionSnapshot.loaded && control.sessionSnapshot.generation === engine.generation, engine, tracking, setNotice)
   useEffect(() => { if (programWorkspaceError) setNotice(programWorkspaceError) }, [programWorkspaceError])
   const refreshingView = useRef(false)
 
@@ -419,6 +423,7 @@ export default function App() {
         )}
         {page === 'learning' && <LearningPage {...common} persist={workspace.persist} engine={engine} control={control} initialSelected={openedEntity} />}
         {page === 'exploration' && <ExplorationPage {...common} persist={workspace.persist} engine={engine} control={control} initialSelected={openedEntity} onSession={openSession} onBrain={id => { setOpenedSession(id); navigate('neural', `session:${id}`) }} />}
+        {page === 'self-iteration' && <SelfIterationPage data={data} engine={engine} sessions={control.sessions} report={setNotice} onSession={openSession} />}
         {page === 'documents' && (
           <DocumentsPage
             {...common}
@@ -545,7 +550,7 @@ export default function App() {
                     title: sceneTitle.trim(),
                     description: '自定义工作场景',
                     directory:
-                      sceneDirectory.trim() || `${boot.sceneWorkspacesDir || `${boot.root}\\场景工作区`}\\${id}`,
+                      sceneDirectory.trim() || `${boot.sceneWorkspacesDir || workspaceRoots(boot.root, boot.layoutVersion ?? 1).scenes}\\${id}`,
                     color: '#4f8cff',
                   },
                 ],

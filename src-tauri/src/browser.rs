@@ -34,6 +34,7 @@ pub async fn fetch(paths: &PortablePaths, url: &str) -> Result<Value, String> {
     }
     let executable =
         moli_binary(paths).ok_or("Moli 尚未安装，请检查发行清单中的浏览器组件")?;
+    paths.prepare_browser_storage()?;
     let start = Instant::now();
     let mut command = tokio::process::Command::new(executable);
     command

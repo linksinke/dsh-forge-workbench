@@ -25,7 +25,7 @@ def main():
     servers = {f'forge-{channel}': {'transport':'stdio','command':paths.command(node),'args':['--experimental-strip-types',paths.command(paths.path('message')/'integrations/message-mcp/server.mjs'),'--channel',channel,'--policy',paths.command(paths.path('message-policy')/'policies.json')],'cwd':'.','toolLoading':'eager','toolCallTimeoutMs':12000,'startupTimeoutMs':15000,'closeTimeoutMs':3000} for channel in ['wechat', 'qq']}
     if paths.version == 2:
         for server in servers.values():
-            server['args'] += ['--sdk', paths.command(paths.path('sdk')/'package.json')]
+            server['args'] += ['--sdk', paths.command(paths.sdk_entry())]
     candidate, manager = merge_servers(original, servers)
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ')
     target = paths.path('message')

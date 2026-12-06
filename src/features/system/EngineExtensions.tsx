@@ -77,7 +77,7 @@ export function EngineExtensions({ running, directory, report }: { running: bool
   const selected = sessions.find(session => session.sessionId === sessionId)
   return <div className="engine-catalog">
     <LocalMcpControls revision={revision} />
-    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎的实际扩展</h2><p>随附预设首次连接自动登记；插件、Skill 和 MCP 的增删与启停由 Harness 管理，后续启动保留你的选择。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
+    <div className="extension-hero"><div className="quick-icon green"><Boxes size={26} /></div><div><h2>官方引擎的实际扩展</h2><p>工作日报、周报和月报在“报告与上报”设置后登记；插件、Skill 和 MCP 的增删与启停由 Harness 管理，后续连接保留你的选择。</p><div className="row"><Button variant="primary" disabled={!running} onClick={() => { void call('engine_open_ui').catch(error => report(String(error))) }}><ExternalLink size={15} />打开扩展配置</Button><Button disabled={!running || loading} onClick={() => setRevision(value => value + 1)}><RefreshCw size={15} />刷新扩展与方法</Button></div></div></div>
     {!running ? (
       <Empty
         icon={<Boxes size={30} />}

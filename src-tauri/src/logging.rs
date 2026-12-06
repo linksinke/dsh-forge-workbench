@@ -662,7 +662,7 @@ fn event_spec(event: &str) -> Option<EventSpec> {
         "workbench.engine.start.completed" | "workbench.engine.start.failed" => EventSpec {
             channel: LogChannel::Runtime,
             level: "INFO",
-            attrs: &["startup_mode", "error_type", "startup_stage", "address_ready_ms", "auth_ready_ms"],
+            attrs: &["startup_mode", "error_type", "startup_stage", "address_ready_ms", "auth_ready_ms", "carrier_import_ms"],
         },
         "workbench.engine.stop.completed" => EventSpec {
             channel: LogChannel::Runtime,

@@ -2,14 +2,23 @@ import { call, native } from '@/lib/native'
 import { emptyDrawing, renderDrawing, type Drawing } from '../../../integrations/creative-mcp/drawing.mjs'
 
 export type CreativeKind = 'blender' | 'drawing'
+export type CreativeMode = Drawing['mode'] | 'agent'
 export interface Recipe { shape: 'box' | 'cylinder'; width: number; depth: number; height: number; bevel: number; color: string }
+export interface AgentDraft { prompt: string }
 export const defaultRecipe: Recipe = { shape: 'box', width: 2, depth: 1.4, height: 1, bevel: .08, color: '#36a9c9' }
-export interface Version { id: string; sourceHash: string; createdAt: string; source?: Drawing | Recipe; svg?: string }
+export interface VersionArtifact { name: string; bytes: number; sha256: string }
+export interface VersionPreview { mime: string; data: string }
+export interface Version {
+  id: string; sourceHash: string; createdAt: string; source?: Drawing | Recipe | AgentDraft; svg?: string
+  artifacts?: VersionArtifact[]; preview?: VersionPreview
+}
 export interface Work {
-  id: string; title: string; kind: CreativeKind; mode?: Drawing['mode']; workspace: string; revision: number; updatedAt: string
-  draft: Drawing | Recipe; versions: Version[]; jobs: { id: string; recipe: Recipe }[]; sessionId: string
+  id: string; title: string; kind: CreativeKind; mode?: CreativeMode; workspace: string; revision: number; updatedAt: string
+  draft: Drawing | Recipe | AgentDraft; versions: Version[]; jobs: { id: string; recipe: Recipe }[]; sessionId: string
   receipts?: Record<string, { hash: string; result: unknown }>
 }
+export const isAgentWork = (work?: Work) => Boolean(work && work.kind === 'blender' && work.mode === 'agent')
+export const workModeLabel = (mode?: CreativeMode) => mode === 'agent' ? 'Agent' : mode ? ({ canvas: '对象画布', svg: 'SVG', mermaid: '结构图' } as Record<string, string>)[mode] || 'Blender' : 'Blender'
 export interface Job { id: string; state: string; stage: string; workspace: string; output?: string; recipe: Recipe; cancelRequested?: boolean; reason?: string; artifacts?: { name: string; bytes: number; sha256: string }[] }
 export const jobStates: Record<string, string> = { accepted: '已受理', running: '生成中', verifying: '核验中', completed: '已生成，待审稿', cancelled: '已停止', timed_out: '超时停止', failed: '失败', uncertain: '结果待核对' }
 export const isActiveJob = (job: Job) => ['accepted', 'running', 'verifying'].includes(job.state)
@@ -55,7 +64,7 @@ async function previewAction<T>(directory: string, action: string, input: Record
           const old = records.find(row => row.work.id === newId)?.work
           if (old) { if (old.receipts?.creation?.hash !== payloadHash) throw new Error('REQUEST_CONFLICT'); result = old; return }
           if (typeof input.title !== 'string' || !input.title.trim() || input.title.length > 120) throw new Error('作品名称需为1–120字')
-          work = { id: newId, title: input.title.trim(), kind: input.kind as CreativeKind, mode: input.mode as Drawing['mode'], workspace: directory, revision: 0, updatedAt: new Date().toISOString(), draft: input.kind === 'drawing' ? emptyDrawing(input.mode as Drawing['mode']) : { ...defaultRecipe }, versions: [], jobs: [], sessionId: '', receipts: {} }
+          work = { id: newId, title: input.title.trim(), kind: input.kind as CreativeKind, mode: input.mode as CreativeMode, workspace: directory, revision: 0, updatedAt: new Date().toISOString(), draft: input.kind === 'drawing' ? emptyDrawing(input.mode as Drawing['mode']) : input.mode === 'agent' ? { prompt: '' } : { ...defaultRecipe }, versions: [], jobs: [], sessionId: '', receipts: {} }
           work.receipts = { creation: { hash: payloadHash, result: null } }
           store.add({ key: `${directory}:${newId}`, work }); result = work; return
         }

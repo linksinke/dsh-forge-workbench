@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { resumeMission, missionContent } from '../src/features/mission/mission-resume.ts'
 import type { Mission } from '../src/model/index.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
-const mission: Mission = { id: 'm', requestId: 'old', sessionId: 's', title: '目标', goal: '完成报告', sceneId: 'daily', directory: 'D:\\Forge', mode: 'auto', status: 'error', createdAt: '', updatedAt: '', lastError: 'timeout' }
+const mission: Mission = { id: 'm', requestId: 'old', sessionId: 's', title: '目标', goal: '完成报告', sceneId: 'daily', directory: TEST_PATHS.root, mode: 'auto', status: 'error', createdAt: '', updatedAt: '', lastError: 'timeout' }
 
 test('失败续接先建立新请求并保留历史，再使用官方空内容续接', () => {
   const resumed = resumeMission(mission, 12, 'new', 'today')

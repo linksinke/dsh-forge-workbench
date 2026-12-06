@@ -3,6 +3,7 @@ import test from 'node:test'
 import { addCenterQuestion, approveCenterPhrase, centerAnalysisPrompt, centerFrequency, classifyCenterText, closeCenterConversation, emptyMessageCenter, ingestCenterBatch, manualCenterInputs, purgeCenterIsolation, removeCenterQuestion, reviseCenterEntry, reviseCenterQuestion, validateMessageCenter, watchCenterInputs, type CenterInput } from '../src/features/operations/message-center.ts'
 import { defaultWatchConfig, type WatchEvent } from '../src/features/operations/wechat-watch-model.ts'
 import { hydrate, initialData } from '../src/model/index.ts'
+import { TEST_PATHS } from './fixtures/paths.ts'
 
 const at = '2026-12-03T03:00:00+08:00'
 const policies = () => ({ wechat: defaultWatchConfig(), qq: defaultWatchConfig() })
@@ -11,11 +12,11 @@ const state = () => ingestCenterBatch(emptyMessageCenter(), [input()], policies(
 
 test('旧快照兼容空消息中心；损坏新状态、悬空引用和重复ID拒绝恢复', () => {
   assert.equal(emptyMessageCenter().captureEnabled, false)
-  const old = initialData('D:/示例')
-  assert.deepEqual(hydrate(old,'D:/示例').operations.messageCenter, emptyMessageCenter())
+  const old = initialData(TEST_PATHS.root)
+  assert.deepEqual(hydrate(old,TEST_PATHS.root).operations.messageCenter, emptyMessageCenter())
   assert.deepEqual(validateMessageCenter(state()), state())
   for (const bad of [null, {}, {...state(),version:9}, {...state(),entries:[...state().entries,...state().entries]}, {...state(),questions:[{...state().questions[0],entryId:'missing'}]}, {...state(),captureEnabled:true,captureSince:'bad'}]) assert.throws(() => validateMessageCenter(bad))
-  assert.throws(() => hydrate({...old,operations:{...old.operations,messageCenter:{bad:true}}},'D:/示例'), /消息分析数据损坏/)
+  assert.throws(() => hydrate({...old,operations:{...old.operations,messageCenter:{bad:true}}},TEST_PATHS.root), /消息分析数据损坏/)
 })
 
 test('本地分类拆多问题，并区分需求、异常、通知、时间、确认、日常与附件', () => {

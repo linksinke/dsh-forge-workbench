@@ -6,6 +6,7 @@ import { withMissionIdentities } from '@/features/mission/agent-center'
 import { refreshSnapshot } from '@/lib/viewport-refresh'
 import type { SavePhase } from '@/lib/statusbar-model'
 import { hasWorkspaceChange } from '@/lib/workspace-change'
+import { frontendPathEnvironment, workspaceRoots } from '@/config/path-environment'
 
 
 /**
@@ -47,8 +48,17 @@ export function useWorkspace() {
     let active = true
     const load = async () => {
       try {
+        const previewLayout = 1 as const
+        const previewRoots = workspaceRoots(frontendPathEnvironment.previewRoot, previewLayout)
         const result: Bootstrap = native ? await bootstrap() : {
-          root: 'D:\\DSH-Forge\\DSH-Forge', dataDir: '浏览器本地预览', workspaceDir: '桌面工作目录', engineHome: '', version: '0.1.1',
+          root: frontendPathEnvironment.previewRoot,
+          dataDir: '浏览器本地预览',
+          workspaceDir: previewRoots.workspace,
+          defaultWorkspaceDir: previewRoots.workspace,
+          sceneWorkspacesDir: previewRoots.scenes,
+          layoutVersion: previewLayout,
+          engineHome: '',
+          version: '0.1.1',
           state: JSON.parse(localStorage.getItem('dsh-forge-preview-v1') || 'null'), revision: 0, engine: { status: 'preview' },
         }
         const restored = { ...hydrate(result.state, result.root, result.layoutVersion ?? 1), layoutVersion: result.layoutVersion ?? 1 } as AppData
@@ -131,7 +141,7 @@ export function useWorkspace() {
       current: () => currentData.current,
       load: async () => {
         if (native) return bootstrap()
-        const root = currentData.current?.portableRoot || 'D:\\DSH-Forge\\DSH-Forge'
+        const root = currentData.current?.portableRoot || frontendPathEnvironment.previewRoot
         return { root, revision: 0, state: JSON.parse(localStorage.getItem('dsh-forge-preview-v1') || 'null') }
       },
       apply: snapshot => {
