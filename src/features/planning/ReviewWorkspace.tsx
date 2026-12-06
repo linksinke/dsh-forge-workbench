@@ -12,6 +12,7 @@ import { usePaneSize } from '@/features/mission/useBrainLayout'
 import { programDirectory } from '@/features/mission/program-workspace'
 import { useViewportRefresh } from '@/hooks/useViewportRefresh'
 import { rpc } from '@/lib/native'
+import { activeWorkbenchChat } from '@/features/chat/workbench-workspaces'
 import type { AppData, EngineStatus } from '@/model'
 import './review-workspace.css'
 
@@ -45,10 +46,12 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
   const sideSize = usePaneSize(side)
   const width = paneExtent(sideWidth, size.width, 9, 300, 300, .36)
   const height = paneExtent(treeHeight, sideSize.height, 9, 160, 210, .43)
-  const binding = data.sceneSessions?.find(item => item.sessionId === sessionId && item.root === data.portableRoot && item.status === 'verified')
-  const actualDirectory = resolvedDirectory?.sessionId === sessionId ? resolvedDirectory.directory : undefined
+  const separate = activeWorkbenchChat(data, 'review', sessionId)
+  const effectiveSession = separate?.status === 'verified' ? separate.sessionId : sessionId
+  const binding = separate?.status === 'verified' ? separate : data.sceneSessions?.find(item => item.sessionId === effectiveSession && item.root === data.portableRoot && item.status === 'verified')
+  const actualDirectory = resolvedDirectory?.sessionId === effectiveSession ? resolvedDirectory.directory : undefined
   const root = actualDirectory || binding?.canonicalDirectory || binding?.directory || programDirectory(data)
-  const rootAvailable = !sessionId || Boolean(actualDirectory || binding)
+  const rootAvailable = !effectiveSession || Boolean(actualDirectory || binding)
   const generation = useRef(0)
   const readSequence = useRef(0)
   const loads = useRef(new Set<string>())
@@ -56,15 +59,15 @@ export function ReviewWorkspace({ data, engine, sessionId, onSessionChange, repo
   useEffect(() => {
     let active = true
     setResolvedDirectory(undefined); setDirectoryError('')
-    if (!nativeDocumentFiles.available || !sessionId || engine.status !== 'running' || engine.connected === false) return
+    if (!nativeDocumentFiles.available || !effectiveSession || engine.status !== 'running' || engine.connected === false) return
     void rpc<{ items: { sessionId: string; cwd?: string }[] }>('session/list', { _request: {} }).then(result => {
       if (!active) return
-      const directory = result.items.find(item => item.sessionId === sessionId)?.cwd
-      if (directory) setResolvedDirectory({ sessionId, directory })
+      const directory = result.items.find(item => item.sessionId === effectiveSession)?.cwd
+      if (directory) setResolvedDirectory({ sessionId: effectiveSession, directory })
       else setDirectoryError('当前会话目录尚未返回，暂不读取其他目录。')
     }).catch(() => { if (active) setDirectoryError('会话工作区读取失败，等待重新连接后核对。') })
     return () => { active = false }
-  }, [sessionId, engine.status, engine.connected, engine.pid])
+  }, [effectiveSession, engine.status, engine.connected, engine.pid])
   const documents = data.documents.filter(item => item.sceneId === data.sceneId)
   const previews = opened.map(file => {
     const document = documents.find(item => `document:${item.id}` === file.id)

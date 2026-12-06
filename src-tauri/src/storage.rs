@@ -336,6 +336,15 @@ impl Storage {
                 if !roots.contains(&path) { roots.push(path); }
             }
         }
+        let root = state.get("portableRoot").and_then(Value::as_str);
+        for binding in state.pointer("/workbenchChats/bindings").and_then(Value::as_array).into_iter().flatten() {
+            if binding["status"] != "verified" || binding["active"] != true || binding["root"].as_str() != root { continue; }
+            if let Some(value) = binding["canonicalDirectory"].as_str() {
+                if let Ok(path) = crate::document_explorer::resolve_directory(value) {
+                    if !roots.contains(&path) { roots.push(path); }
+                }
+            }
+        }
         for directory in state.pointer("/workReports/records").and_then(Value::as_array).into_iter().flatten().filter_map(|record| record.get("directory").and_then(Value::as_str)) {
             // Saved report destination survives choosing a different program workspace.
             let folder = Path::new(directory);
